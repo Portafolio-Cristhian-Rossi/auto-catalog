@@ -95,11 +95,7 @@ class ProductoQuerySet(models.QuerySet):
         return self.filter(estado=Producto.Estado.ACTIVO)
 
     def sin_stock(self):
-        return self.activos().filter(stock_actual=0)
-
-    def bajo_minimo(self):
-        """Con stock pero por debajo (o igual) del mínimo."""
-        return self.activos().filter(stock_actual__gt=0, stock_actual__lte=models.F("stock_minimo"))
+        return self.activos().filter(en_stock=False)
 
     def nuevos(self):
         desde = timezone.localdate() - timedelta(days=settings.DIAS_PRODUCTO_NUEVO)
@@ -128,9 +124,11 @@ class Producto(models.Model):
         help_text="Durante los primeros días desde esta fecha lleva el sello NUEVO.",
     )
     estado = models.CharField(max_length=15, choices=Estado, default=Estado.ACTIVO)
-    stock_actual = models.PositiveIntegerField(default=0)
-    stock_minimo = models.PositiveIntegerField(
-        "stock mínimo", default=0, help_text="Por debajo de este número aparece una alerta."
+    # Sí/no y no una cantidad: es un requisito de esta realidad.
+    en_stock = models.BooleanField(
+        "en stock",
+        default=True,
+        help_text="Desmarcalo cuando no haya: el producto sale del catálogo o aparece como SIN STOCK.",
     )
     etiquetas = models.ManyToManyField(Etiqueta, blank=True)
     revisar = models.BooleanField(
@@ -158,11 +156,7 @@ class Producto(models.Model):
 
     @property
     def sin_stock(self):
-        return self.stock_actual == 0
-
-    @property
-    def bajo_minimo(self):
-        return 0 < self.stock_actual <= self.stock_minimo
+        return not self.en_stock
 
     @property
     def foto_principal(self):

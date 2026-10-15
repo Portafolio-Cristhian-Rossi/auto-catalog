@@ -1,0 +1,216 @@
+"""Importa productos desde un CSV.
+
+Uso:
+    .venv\\Scripts\\python manage.py importar_productos
+    .venv\\Scripts\\python manage.py importar_productos otro.csv --probar
+
+Se puede correr varias veces: los productos se buscan por código, así que una segunda
+corrida actualiza en lugar de duplicar. Si alguna fila tiene errores no se importa
+nada y se listan todos los errores juntos.
+"""
+
+import csv
+import io
+from datetime import date
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from django.conf import settings
+from django.core.files import File
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from inventario.models import FotoProducto, Marca, Producto, TipoPieza
+
+CSV_POR_DEFECTO = settings.DATA_DIR / "migracion" / "productos.csv"
+COLUMNAS_OBLIGATORIAS = {"codigo", "nombre", "sistema", "tipo_pieza"}
+SI = {"si", "sí", "s", "x", "1", "true", "verdadero"}
+NO = {"no", "n", "0", "false", "falso"}
+
+
+class ErrorDeFila(Exception):
+    pass
+
+
+class Command(BaseCommand):
+    help = "Importa (o actualiza) productos desde el CSV de la migración."
+
+    def add_arguments(self, parser):
+        parser.add_argument("csv", nargs="?", default=str(CSV_POR_DEFECTO))
+        parser.add_argument(
+            "--probar",
+            action="store_true",
+            help="Valida todo y muestra qué haría, sin guardar nada.",
+        )
+
+    def handle(self, *args, **opciones):
+        ruta = Path(opciones["csv"])
+        if not ruta.exists():
+            raise CommandError(f"No existe {ruta}")
+        filas = leer_csv(ruta)
+
+        faltan = COLUMNAS_OBLIGATORIAS - set(filas[0]) if filas else COLUMNAS_OBLIGATORIAS
+        if faltan:
+            raise CommandError(f"Al CSV le faltan columnas: {', '.join(sorted(faltan))}")
+
+        tipos = {
+            (t.sistema.nombre.lower(), t.nombre.lower()): t
+            for t in TipoPieza.objects.select_related("sistema")
+        }
+        datos, errores = [], []
+        codigos_vistos = {}
+        for numero, fila in enumerate(filas, start=2):  # la fila 1 es el encabezado
+            try:
+                d = interpretar(fila, tipos, ruta.parent)
+            except ErrorDeFila as e:
+                errores.append(f"fila {numero} ({fila.get('codigo') or 'sin código'}): {e}")
+                continue
+            if d["codigo"] in codigos_vistos:
+                errores.append(
+                    f"fila {numero}: el código {d['codigo']} ya está en la fila "
+                    f"{codigos_vistos[d['codigo']]}"
+                )
+                continue
+            codigos_vistos[d["codigo"]] = numero
+            datos.append(d)
+
+        if errores:
+            for e in errores:
+                self.stderr.write(e)
+            raise CommandError(f"{len(errores)} filas con errores; no se importó nada.")
+
+        with transaction.atomic():
+            resumen = guardar(datos, guardar_fotos=not opciones["probar"])
+            if opciones["probar"]:
+                transaction.set_rollback(True)
+
+        prefijo = "[PRUEBA, no se guardó nada] " if opciones["probar"] else ""
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"{prefijo}{resumen['creados']} creados, {resumen['actualizados']} actualizados, "
+                f"{resumen['fotos']} fotos agregadas, {resumen['revisar']} para revisar, "
+                f"{resumen['sin_stock']} sin stock."
+            )
+        )
+
+
+def leer_csv(ruta):
+    """Lee el CSV tal como lo deja Excel: en UTF-8 o ANSI, separado por ';' o ','."""
+    crudo = ruta.read_bytes()
+    try:
+        texto = crudo.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = crudo.decode("cp1252")
+    primera = texto.partition("\n")[0]
+    separador = ";" if primera.count(";") >= primera.count(",") else ","
+    # StringIO y no splitlines(): una celda puede tener saltos de línea.
+    lector = csv.DictReader(io.StringIO(texto), delimiter=separador)
+    return [
+        {(k or "").strip().lower(): (v or "").strip() for k, v in fila.items()}
+        for fila in lector
+        if any((v or "").strip() for v in fila.values())
+    ]
+
+
+def interpretar(fila, tipos, carpeta_csv):
+    codigo = fila["codigo"].upper()
+    if not codigo:
+        raise ErrorDeFila("falta el código")
+    if not fila["nombre"]:
+        raise ErrorDeFila("falta el nombre")
+
+    clave_tipo = (fila["sistema"].lower(), fila["tipo_pieza"].lower())
+    if clave_tipo not in tipos:
+        raise ErrorDeFila(
+            f'no existe el tipo de pieza "{fila["sistema"]} › {fila["tipo_pieza"]}" '
+            "(crealo en el panel o corregí el nombre)"
+        )
+
+    precio = None
+    if fila.get("precio"):
+        texto = fila["precio"].replace("US$", "").replace(" ", "")
+        # "1.234,50" (Excel en español) o "8.57": la coma, si está, es el decimal.
+        if "," in texto:
+            texto = texto.replace(".", "").replace(",", ".")
+        try:
+            precio = Decimal(texto)
+        except InvalidOperation:
+            raise ErrorDeFila(f'precio inválido "{fila["precio"]}"')
+
+    fecha_alta = None
+    if fila.get("fecha_alta"):
+        try:
+            fecha_alta = date.fromisoformat(fila["fecha_alta"])
+        except ValueError:
+            raise ErrorDeFila(f'fecha inválida "{fila["fecha_alta"]}" (formato AAAA-MM-DD)')
+
+    foto = None
+    if fila.get("foto"):
+        foto = carpeta_csv / fila["foto"]
+        if not foto.exists():
+            raise ErrorDeFila(f"no se encuentra la foto {foto}")
+
+    return {
+        "codigo": codigo,
+        "nombre": fila["nombre"],
+        "tipo_pieza": tipos[clave_tipo],
+        "marca": fila.get("marca", ""),
+        "vinetas": "\n".join(v.strip() for v in fila.get("vinetas", "").split("|") if v.strip()),
+        "precio": precio,
+        "fecha_alta": fecha_alta,
+        "en_stock": si_no(fila.get("en_stock", ""), por_defecto=True, campo="en_stock"),
+        "revisar": si_no(fila.get("revisar", ""), por_defecto=False, campo="revisar"),
+        "nota_revision": fila.get("nota_revision", ""),
+        "foto": foto,
+    }
+
+
+def si_no(valor, por_defecto, campo):
+    valor = valor.lower()
+    if not valor:
+        return por_defecto
+    if valor in SI:
+        return True
+    if valor in NO:
+        return False
+    raise ErrorDeFila(f'{campo} debe ser "si" o "no", no "{valor}"')
+
+
+def guardar(datos, guardar_fotos):
+    resumen = {"creados": 0, "actualizados": 0, "fotos": 0, "revisar": 0, "sin_stock": 0}
+    marcas = {m.nombre.lower(): m for m in Marca.objects.all()}
+
+    for d in datos:
+        marca = None
+        if d["marca"]:
+            marca = marcas.get(d["marca"].lower())
+            if marca is None:
+                marca = marcas[d["marca"].lower()] = Marca.objects.create(nombre=d["marca"])
+
+        valores = {
+            "nombre": d["nombre"],
+            "tipo_pieza": d["tipo_pieza"],
+            "marca": marca,
+            "vinetas": d["vinetas"],
+            "precio": d["precio"],
+            "en_stock": d["en_stock"],
+            "revisar": d["revisar"],
+            "nota_revision": d["nota_revision"],
+        }
+        if d["fecha_alta"]:
+            valores["fecha_alta"] = d["fecha_alta"]
+        producto, creado = Producto.objects.update_or_create(codigo=d["codigo"], defaults=valores)
+        resumen["creados" if creado else "actualizados"] += 1
+        resumen["revisar"] += d["revisar"]
+        resumen["sin_stock"] += not d["en_stock"]
+
+        # La foto solo se agrega si el producto no tiene ninguna: así una segunda
+        # corrida no duplica fotos ni pisa las que el dueño haya cambiado en el panel.
+        if d["foto"] and not producto.fotos.exists():
+            resumen["fotos"] += 1
+            if guardar_fotos:
+                with open(d["foto"], "rb") as f:
+                    FotoProducto.objects.create(
+                        producto=producto, imagen=File(f, name=d["foto"].name)
+                    )
+    return resumen

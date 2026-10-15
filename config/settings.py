@@ -10,14 +10,17 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Datos locales del negocio (base SQLite, fotos, clave secreta). No se versiona.
-DATA_DIR = BASE_DIR / 'data'
-DATA_DIR.mkdir(exist_ok=True)
+# AUTOCATALOG_DATA permite apuntar a otra carpeta, por ejemplo para probar una
+# importación sin tocar la base real.
+DATA_DIR = Path(os.environ.get('AUTOCATALOG_DATA', BASE_DIR / 'data'))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _clave_secreta():

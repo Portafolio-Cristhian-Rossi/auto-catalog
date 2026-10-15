@@ -96,23 +96,6 @@ class ValorAtributoInline(admin.TabularInline):
         return max(obj.tipo_pieza.atributos.count() - obj.valores.count(), 0)
 
 
-class EstadoStockFilter(admin.SimpleListFilter):
-    title = "stock"
-    parameter_name = "stock"
-
-    def lookups(self, request, model_admin):
-        return [("sin", "Sin stock"), ("bajo", "Bajo el mínimo"), ("ok", "Con stock")]
-
-    def queryset(self, request, queryset):
-        if self.value() == "sin":
-            return queryset.filter(stock_actual=0)
-        if self.value() == "bajo":
-            return queryset.bajo_minimo()
-        if self.value() == "ok":
-            return queryset.filter(stock_actual__gt=0)
-        return queryset
-
-
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
     list_display = [
@@ -122,15 +105,15 @@ class ProductoAdmin(admin.ModelAdmin):
         "tipo_pieza",
         "marca",
         "precio",
-        "stock_actual",
+        "en_stock",
         "alerta",
         "estado",
         "revisar",
     ]
     list_display_links = ["codigo", "nombre"]
-    list_editable = ["precio", "stock_actual"]
+    list_editable = ["precio", "en_stock"]
     list_filter = [
-        EstadoStockFilter,
+        "en_stock",
         "estado",
         "revisar",
         "tipo_pieza__sistema",
@@ -146,11 +129,11 @@ class ProductoAdmin(admin.ModelAdmin):
     inlines = [FotoInline, ValorAtributoInline]
     fieldsets = [
         (None, {"fields": ["codigo", "nombre", "marca", "tipo_pieza", "vinetas", "precio"]}),
-        ("Stock y estado", {"fields": ["stock_actual", "stock_minimo", "estado", "fecha_alta"]}),
+        ("Stock y estado", {"fields": ["en_stock", "estado", "fecha_alta"]}),
         ("Organización", {"fields": ["etiquetas"]}),
         ("Revisión", {"fields": ["revisar", "nota_revision"], "classes": ["collapse"]}),
     ]
-    actions = ["discontinuar", "reactivar", "marcar_revisado"]
+    actions = ["marcar_sin_stock", "marcar_en_stock", "discontinuar", "reactivar", "marcar_revisado"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("fotos")
@@ -169,8 +152,6 @@ class ProductoAdmin(admin.ModelAdmin):
         sellos = []
         if obj.sin_stock:
             sellos.append(("#c0392b", "SIN STOCK"))
-        elif obj.bajo_minimo:
-            sellos.append(("#d68910", "BAJO MÍNIMO"))
         if obj.es_nuevo:
             sellos.append(("#1e8449", "NUEVO"))
         return format_html_join(
@@ -179,6 +160,16 @@ class ProductoAdmin(admin.ModelAdmin):
             'font-size:11px;white-space:nowrap">{}</span>',
             sellos,
         )
+
+    @admin.action(description="Marcar sin stock")
+    def marcar_sin_stock(self, request, queryset):
+        n = queryset.update(en_stock=False)
+        self.message_user(request, f"{n} productos marcados sin stock.")
+
+    @admin.action(description="Marcar en stock")
+    def marcar_en_stock(self, request, queryset):
+        n = queryset.update(en_stock=True)
+        self.message_user(request, f"{n} productos marcados en stock.")
 
     @admin.action(description="Discontinuar los productos seleccionados")
     def discontinuar(self, request, queryset):
