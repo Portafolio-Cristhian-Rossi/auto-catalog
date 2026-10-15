@@ -44,6 +44,7 @@ class ErrorDeGeneracion(Exception):
 class Ficha:
     producto: Producto
     foto: str  # URI file:// de la foto, o "" si no tiene
+    logo_marca: str = ""  # URI file:// del logo de la marca, o "" si no tiene
 
 
 @dataclass
@@ -118,12 +119,52 @@ def foto_para_pdf(producto):
     return destino.as_uri()
 
 
+def logo_de(marca):
+    """Copia del logo sin el margen vacío, con caché.
+
+    Los logos que se suben suelen venir con mucho aire alrededor (por ejemplo, un
+    cuadrado de 1024 px con el logo en una franja finita) y en la ficha quedarían
+    diminutos. Se conserva la transparencia.
+    """
+    if marca is None or not marca.logo:
+        return ""
+    origen = Path(marca.logo.path)
+    if not origen.exists():
+        return ""
+    carpeta = Path(settings.MEDIA_ROOT) / CARPETA_FOTOS_PDF
+    carpeta.mkdir(parents=True, exist_ok=True)
+    destino = carpeta / f"logo_{marca.pk}_{int(origen.stat().st_mtime)}_v{VERSION_FOTOS_PDF}.png"
+    if not destino.exists():
+        with Image.open(origen) as im:
+            im = im.convert("RGBA")
+            transparente = im.getchannel("A").getextrema()[0] < 255
+            caja = im.getchannel("A").getbbox() if transparente else caja_sin_blanco(im)
+            if caja:
+                im = im.crop(caja)
+            im.save(destino)
+    return destino.as_uri()
+
+
+def caja_sin_blanco(imagen):
+    """Rectángulo con contenido; lo casi blanco (ruido de compresión) cuenta como margen."""
+    blanco = Image.new("RGB", imagen.size, "white")
+    diferencia = ImageChops.difference(imagen.convert("RGB"), blanco).convert("L")
+    return diferencia.point(lambda v: 255 if v > 12 else 0).getbbox()
+
+
+def marcas_con_logo(paginas):
+    """Las marcas del catálogo que tienen logo, sin repetir, para la portada."""
+    vistas = {}
+    for pagina in paginas:
+        for ficha in pagina.fichas:
+            if ficha.logo_marca:
+                vistas.setdefault(ficha.producto.marca.nombre, ficha.logo_marca)
+    return sorted(vistas.items())
+
+
 def recortar_margen(imagen):
     """Saca el margen blanco alrededor del producto, para que la foto llene la ficha."""
-    blanco = Image.new("RGB", imagen.size, "white")
-    # Lo casi blanco (ruido de compresión) también cuenta como margen.
-    diferencia = ImageChops.difference(imagen, blanco).convert("L").point(lambda v: 255 if v > 12 else 0)
-    caja = diferencia.getbbox()
+    caja = caja_sin_blanco(imagen)
     if not caja:
         return imagen
     borde = max(imagen.size) // 50  # un poco de aire alrededor
@@ -135,7 +176,7 @@ def recortar_margen(imagen):
 
 
 def armar_paginas(catalogo, productos):
-    fichas = [Ficha(p, foto_para_pdf(p)) for p in productos]
+    fichas = [Ficha(p, foto_para_pdf(p), logo_de(p.marca)) for p in productos]
     completo = catalogo.tipo == CatalogoGenerado.Tipo.COMPLETO
 
     paginas = [Pagina("portada", 1)]
@@ -217,6 +258,7 @@ def generar(catalogo):
             "fecha": ahora,
             "con_indice": bool(secciones),
             "fotos_portada": portada(secciones, paginas),
+            "marcas": marcas_con_logo(paginas),
         },
     )
 

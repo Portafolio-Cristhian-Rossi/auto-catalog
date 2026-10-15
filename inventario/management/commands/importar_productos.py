@@ -90,6 +90,7 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             resumen = guardar(datos, guardar_fotos=not opciones["probar"])
+            logos = cargar_logos(ruta.parent / "marcas", guardar=not opciones["probar"])
             if opciones["probar"]:
                 transaction.set_rollback(True)
 
@@ -101,6 +102,27 @@ class Command(BaseCommand):
                 f"{resumen['sin_stock']} sin stock."
             )
         )
+        if logos:
+            self.stdout.write(f"Logos cargados: {', '.join(logos)}")
+
+
+def cargar_logos(carpeta, guardar=True):
+    """Pone el logo a las marcas que no tienen: marcas/<Marca>.png junto al CSV.
+
+    Nunca reemplaza un logo existente, para no pisar uno que el dueño subió en el panel.
+    """
+    if not carpeta.is_dir():
+        return []
+    cargados = []
+    for archivo in sorted(carpeta.glob("*.png")):
+        marca = Marca.objects.filter(nombre__iexact=archivo.stem).first()
+        if marca is None or marca.logo:
+            continue
+        cargados.append(marca.nombre)
+        if guardar:
+            with open(archivo, "rb") as f:
+                marca.logo.save(archivo.name, File(f))
+    return cargados
 
 
 def leer_csv(ruta):

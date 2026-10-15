@@ -103,7 +103,7 @@ class ProductoAdmin(admin.ModelAdmin):
         "codigo",
         "nombre",
         "tipo_pieza",
-        "marca",
+        "marca_con_logo",
         "precio",
         "en_stock",
         "alerta",
@@ -146,6 +146,17 @@ class ProductoAdmin(admin.ModelAdmin):
     def foto(self, obj):
         fotos = list(obj.fotos.all())
         return _miniatura(fotos[0].imagen if fotos else None, 40)
+
+    @admin.display(description="marca", ordering="marca__nombre")
+    def marca_con_logo(self, obj):
+        if obj.marca is None:
+            return "—"
+        if obj.marca.logo:
+            return format_html(
+                '<img src="{}" alt="{}" title="{}" style="height:18px">',
+                obj.marca.logo.url, obj.marca.nombre, obj.marca.nombre,
+            )
+        return obj.marca.nombre
 
     @admin.display(description="")
     def alerta(self, obj):
