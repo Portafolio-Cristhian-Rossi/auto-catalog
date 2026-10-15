@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{{ titulo }}</title>
+<style>
+@page { size: A4; margin: 0; }
+:root {
+  --rojo: #d62828;
+  --rojo-oscuro: #a61b1b;
+  --negro: #1d1d1d;
+  --gris: #6b6b6b;
+  --linea: #e2e2e2;
+  --celeste: #bfe6fa;
+  --fondo: #f5f5f3;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: var(--negro);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+a { color: inherit; text-decoration: none; }
+
+.pagina {
+  width: 210mm;
+  height: 297mm;
+  position: relative;
+  overflow: hidden;
+  break-after: page;
+}
+.pagina:last-child { break-after: auto; }
+
+/* Marca */
+.marca {
+  font-weight: 900;
+  font-style: italic;
+  color: var(--rojo);
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.marca small {
+  font-weight: 600;
+  color: var(--negro);
+  font-size: 0.45em;
+  letter-spacing: 0.02em;
+  margin-left: 0.25em;
+}
+
+/* Encabezado y pie de las páginas interiores */
+.encabezado {
+  position: absolute;
+  top: 8mm; left: 10mm; right: 10mm;
+  height: 13mm;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-bottom: 2mm;
+  border-bottom: 1mm solid var(--rojo);
+}
+.encabezado .marca { font-size: 22pt; }
+.encabezado .donde {
+  font-size: 10pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-align: right;
+}
+.encabezado .donde span { color: var(--rojo); }
+.pie {
+  position: absolute;
+  bottom: 0; left: 10mm; right: 10mm;
+  height: 11mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 7.5pt;
+  color: var(--gris);
+  border-top: 0.3mm solid var(--linea);
+}
+.pie .numero { font-size: 10pt; font-weight: 800; color: var(--negro); }
+.pie a { font-weight: 700; color: var(--rojo); }
+
+/* Fichas de producto */
+.grilla {
+  position: absolute;
+  top: 25mm; bottom: 14mm; left: 10mm; right: 10mm;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 4mm;
+}
+.ficha {
+  position: relative;
+  overflow: hidden;
+  border: 0.3mm solid var(--linea);
+  border-radius: 2.5mm;
+  padding: 3.5mm;
+  display: grid;
+  grid-template-columns: 40mm 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  column-gap: 3.5mm;
+}
+.ficha h3 {
+  grid-column: 1 / -1;
+  font-size: 11pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.15;
+  margin-bottom: 2.5mm;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ficha .foto { position: relative; min-height: 0; }
+/* La foto llena su lugar: las chicas se agrandan y las grandes se achican. */
+.ficha .foto img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ficha .tipo {
+  font-size: 7pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--rojo);
+  margin-bottom: 1.2mm;
+}
+.ficha ul {
+  list-style: none;
+  font-size: 8.5pt;
+  line-height: 1.35;
+  overflow: hidden;
+  min-height: 0;
+}
+.ficha li { padding-left: 3mm; text-indent: -3mm; }
+.ficha li::before { content: "•"; color: var(--rojo); display: inline-block; width: 3mm; text-indent: 0; }
+.ficha .texto { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.ficha .abajo {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2mm;
+  padding-top: 1.5mm;
+}
+.ficha .codigo { font-size: 7.5pt; color: var(--gris); white-space: nowrap; }
+.ficha .codigo b { color: var(--negro); }
+.ficha .precio {
+  background: var(--celeste);
+  border-radius: 2mm;
+  padding: 1mm 2.8mm;
+  font-size: 13pt;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ficha .precio.consultar { font-size: 9pt; padding: 1.6mm 2.8mm; }
+.sello-nuevo {
+  position: absolute;
+  top: 0; left: 0;
+  z-index: 1;
+  background: var(--rojo);
+  color: #fff;
+  font-size: 7pt;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 0.8mm 2mm;
+  border-radius: 1mm;
+}
+.ficha.sin-stock::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.55);
+}
+.banda-sin-stock {
+  position: absolute;
+  z-index: 1;
+  left: -10mm; right: -10mm;
+  top: 50%;
+  transform: translateY(-50%) rotate(-10deg);
+  background: var(--negro);
+  color: #fff;
+  text-align: center;
+  font-size: 12pt;
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  padding: 1.5mm 0;
+}
+
+/* Portada */
+.portada { background: var(--fondo); }
+.portada .franja { position: absolute; top: 0; left: 0; right: 0; height: 9mm; background: var(--rojo); }
+.portada .marca { position: absolute; top: 26mm; left: 16mm; font-size: 64pt; }
+.portada .titulo {
+  position: absolute;
+  top: 58mm; left: 16mm; right: 16mm;
+  font-size: 30pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  border-top: 1.2mm solid var(--negro);
+  padding-top: 4mm;
+}
+.portada .bajada { position: absolute; top: 78mm; left: 16mm; font-size: 12pt; color: var(--gris); }
+.portada .collage {
+  position: absolute;
+  top: 98mm; left: 16mm; right: 16mm; bottom: 34mm;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 5mm;
+}
+.portada .collage div {
+  background: #fff;
+  border-radius: 3mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5mm;
+}
+.portada .collage img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.portada .datos {
+  position: absolute;
+  bottom: 14mm; left: 16mm; right: 16mm;
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5pt;
+  color: var(--gris);
+}
+.portada .datos b { color: var(--negro); }
+
+/* Índice */
+.indice h2, .apertura h2 { text-transform: uppercase; font-weight: 900; }
+.indice h2 { position: absolute; top: 34mm; left: 16mm; font-size: 30pt; }
+.indice ol { position: absolute; top: 56mm; left: 16mm; right: 16mm; list-style: none; }
+.indice li a {
+  display: flex;
+  align-items: baseline;
+  gap: 5mm;
+  padding: 4mm 0;
+  border-bottom: 0.3mm solid var(--linea);
+}
+.indice .num { font-size: 22pt; font-weight: 900; color: var(--rojo); width: 12mm; }
+.indice .nombre { font-size: 15pt; font-weight: 800; text-transform: uppercase; }
+.indice .tipos { display: block; font-size: 8.5pt; font-weight: 400; color: var(--gris); text-transform: none; margin-top: 0.8mm; }
+.indice .relleno { flex: 1; border-bottom: 0.4mm dotted #b9b9b9; transform: translateY(-1.5mm); }
+.indice .pag { font-size: 13pt; font-weight: 800; }
+.indice .ayuda { position: absolute; bottom: 18mm; left: 16mm; font-size: 8.5pt; color: var(--gris); }
+
+/* Apertura de sección */
+.apertura .lateral { position: absolute; top: 0; bottom: 0; left: 0; width: 62mm; background: var(--rojo); }
+.apertura .num-grande {
+  position: absolute;
+  top: 18mm; left: 10mm;
+  font-size: 150pt;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1;
+}
+.apertura .rotulo {
+  position: absolute;
+  top: 70mm; left: 10mm;
+  font-size: 9pt;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.3em;
+}
+.apertura h2 { position: absolute; top: 28mm; left: 74mm; right: 14mm; font-size: 34pt; line-height: 1.05; }
+.apertura .lista-tipos {
+  position: absolute;
+  top: 66mm; left: 74mm; right: 14mm;
+  list-style: none;
+  font-size: 10.5pt;
+  columns: 2;
+  column-gap: 8mm;
+}
+.apertura .lista-tipos li { padding: 1.2mm 0; border-bottom: 0.3mm solid var(--linea); break-inside: avoid; }
+.apertura .lista-tipos span { color: var(--gris); float: right; }
+.apertura .imagen-seccion {
+  position: absolute;
+  left: 74mm; right: 14mm; top: 120mm; bottom: 26mm;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 5mm;
+}
+.apertura .imagen-seccion.unica { display: block; }
+.apertura .imagen-seccion div {
+  background: var(--fondo);
+  border-radius: 3mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5mm;
+  min-height: 0;
+}
+.apertura .imagen-seccion img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.apertura .imagen-seccion.unica img { width: 100%; height: 100%; object-fit: cover; border-radius: 3mm; }
+.apertura .pie { left: 74mm; }
+</style>
+</head>
+<body>
+{% for pagina in paginas %}
+
+{% if pagina.tipo == "portada" %}
+<section class="pagina portada">
+  <div class="franja"></div>
+  <div class="marca">Mi bicicletería</div>
+  <h1 class="titulo">{{ titulo }}</h1>
+  <p class="bajada">Repuestos y accesorios para bicicleta</p>
+  <div class="collage">
+    {% for foto in fotos_portada %}<div><img src="{{ foto }}" alt=""></div>{% endfor %}
+  </div>
+  <div class="datos">
+    <span><b>{{ total_productos }}</b> productos{% if con_indice %} · <b>{{ secciones|length }}</b> secciones{% endif %}</span>
+    <span>Precios en US$ con IVA incluido · actualizado al <b>{{ fecha|date:"d/m/Y" }}</b></span>
+  </div>
+</section>
+
+{% elif pagina.tipo == "indice" %}
+<section class="pagina indice" id="indice">
+  <div class="encabezado">
+    <div class="marca">Mi bicicletería</div>
+    <div class="donde">{{ titulo }}</div>
+  </div>
+  <h2>Índice</h2>
+  <ol>
+    {% for seccion in secciones %}
+    <li><a href="#seccion-{{ seccion.numero }}">
+      <span class="num">{{ seccion.numero }}</span>
+      <span class="nombre">{{ seccion.sistema.nombre }}
+        <span class="tipos">{% for tipo in seccion.tipos %}{{ tipo.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}</span>
+      </span>
+      <span class="relleno"></span>
+      <span class="pag">{{ seccion.pagina }}</span>
+    </a></li>
+    {% endfor %}
+  </ol>
+  <p class="ayuda">Tocá una sección para ir directo a ella. En cada página, "Índice" vuelve acá.</p>
+  <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span><span class="numero">{{ pagina.numero }}</span></div>
+</section>
+
+{% elif pagina.tipo == "apertura" %}
+<section class="pagina apertura" id="seccion-{{ pagina.seccion.numero }}">
+  <div class="lateral"></div>
+  <div class="num-grande">{{ pagina.seccion.numero }}</div>
+  <div class="rotulo">SECCIÓN</div>
+  <h2>{{ pagina.seccion.sistema.nombre }}</h2>
+  <ul class="lista-tipos">
+    {% for tipo in pagina.seccion.tipos %}<li>{{ tipo.nombre }}</li>{% endfor %}
+  </ul>
+  {% if pagina.seccion.imagen_portada %}
+  <div class="imagen-seccion unica"><img src="{{ pagina.seccion.imagen_portada }}" alt=""></div>
+  {% else %}
+  <div class="imagen-seccion">
+    {% for foto in pagina.seccion.fotos_portada %}<div><img src="{{ foto }}" alt=""></div>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="pie"><a href="#indice">← Índice</a><span class="numero">{{ pagina.numero }}</span></div>
+</section>
+
+{% else %}
+<section class="pagina">
+  <div class="encabezado">
+    <div class="marca">Mi bicicletería</div>
+    <div class="donde">
+      {% if pagina.seccion %}<span>{{ pagina.seccion.numero }}</span> · {{ pagina.seccion.sistema.nombre }}{% else %}{{ titulo }}{% endif %}
+    </div>
+  </div>
+  <div class="grilla">
+    {% for ficha in pagina.fichas %}{% with p=ficha.producto %}
+    <article class="ficha{% if not p.en_stock %} sin-stock{% endif %}">
+      <h3>{{ p.nombre }}</h3>
+      <div class="foto">
+        {% if ficha.foto %}<img src="{{ ficha.foto }}" alt="">{% endif %}
+        {% if p.es_nuevo %}<span class="sello-nuevo">NUEVO</span>{% endif %}
+      </div>
+      <div class="texto">
+        <div class="tipo">{{ p.tipo_pieza.nombre }}</div>
+        <ul>{% for v in p.lista_vinetas %}<li>{{ v }}</li>{% endfor %}</ul>
+      </div>
+      <div class="abajo">
+        <span class="codigo">Código <b>{{ p.codigo }}</b></span>
+        {% if p.precio is not None %}<span class="precio">US$ {{ p.precio|floatformat:2 }}</span>{% else %}<span class="precio consultar">Consultar</span>{% endif %}
+      </div>
+      {% if not p.en_stock %}<div class="banda-sin-stock">SIN STOCK</div>{% endif %}
+    </article>
+    {% endwith %}{% endfor %}
+  </div>
+  <div class="pie">
+    {% if con_indice %}<a href="#indice">← Índice</a>{% else %}<span></span>{% endif %}
+    <span>LOS PRECIOS INCLUYEN IVA</span>
+    <span class="numero">{{ pagina.numero }}</span>
+  </div>
+</section>
+{% endif %}
+
+{% endfor %}
+</body>
+</html>
