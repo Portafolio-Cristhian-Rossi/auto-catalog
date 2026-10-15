@@ -95,6 +95,25 @@
       {% endif %}
     </section>
 
+    {# Backups #}
+    <section class="tarjeta {{ color_backups }}">
+      <h2>Backups</h2>
+      {% if not backup_accesible %}
+      <p class="estado-mal">No se puede acceder a la carpeta de backups ({{ backup_carpeta }}). ¿Está conectado el disco?</p>
+      {% elif backup_ultimo %}
+      <p class="{% if color_backups == 'mal' %}estado-mal{% else %}estado-bien{% endif %}">
+        Último: {% if backup_dias == 0 %}hoy{% elif backup_dias == 1 %}ayer{% else %}hace {{ backup_dias }} días{% endif %}
+        a las {{ backup_ultimo.fecha|date:"H:i" }} <span class="meta">({{ backup_ultimo.motivo_legible }})</span>
+      </p>
+      {% else %}
+      <p class="estado-mal">Todavía no hay ningún backup.</p>
+      {% endif %}
+      {% if backup_carpeta_por_defecto %}
+      <p>Se guardan en la misma PC. Conviene elegir una carpeta de OneDrive o un disco externo.</p>
+      {% endif %}
+      <p><a href="{% url 'admin:respaldos_configuracionrespaldos_changelist' %}">Ver backups y elegir la carpeta →</a></p>
+    </section>
+
     {# Para revisar (sobre todo lo que dejó la migración) #}
     {% if total_revisar %}
     <section class="tarjeta ojo">

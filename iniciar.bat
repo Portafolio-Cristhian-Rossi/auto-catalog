@@ -10,6 +10,10 @@ if not exist .venv\Scripts\python.exe (
 
 .venv\Scripts\python manage.py migrate --noinput || goto error
 
+REM Backup del día. Si falla (disco externo desconectado) la app arranca igual:
+REM la pantalla de inicio avisa cuándo fue el último.
+.venv\Scripts\python manage.py backup --diario
+
 start "" http://localhost:8000/
 .venv\Scripts\python manage.py runserver 127.0.0.1:8000
 goto :eof

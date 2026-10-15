@@ -21,6 +21,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from inventario.models import FotoProducto, Marca, Producto, TipoPieza
+from respaldos import respaldo
 
 CSV_POR_DEFECTO = settings.DATA_DIR / "migracion" / "productos.csv"
 COLUMNAS_OBLIGATORIAS = {"codigo", "nombre", "sistema", "tipo_pieza"}
@@ -78,6 +79,14 @@ class Command(BaseCommand):
             for e in errores:
                 self.stderr.write(e)
             raise CommandError(f"{len(errores)} filas con errores; no se importó nada.")
+
+        if not opciones["probar"]:
+            # Una importación pisa datos: sin backup previo, no se hace.
+            try:
+                backup = respaldo.hacer_backup("antes-de-importar")
+            except respaldo.ErrorDeRespaldo as e:
+                raise CommandError(f"No se importó nada porque falló el backup previo: {e}")
+            self.stdout.write(f"Backup previo: {backup.ruta}")
 
         with transaction.atomic():
             resumen = guardar(datos, guardar_fotos=not opciones["probar"])

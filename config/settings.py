@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'inventario',
     'catalogos',
+    'respaldos',
 ]
 
 MIDDLEWARE = [
@@ -66,6 +67,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'respaldos.middleware.RespaldoDiarioMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -147,6 +149,17 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Un producto lleva el sello "NUEVO" durante esta cantidad de días desde su alta.
 DIAS_PRODUCTO_NUEVO = 30
+
+
+# Backups
+
+# Carpeta por defecto; desde el panel se puede elegir otra (OneDrive, disco externo).
+# AUTOCATALOG_BACKUPS sirve para pruebas, igual que AUTOCATALOG_DATA.
+CARPETA_BACKUPS_POR_DEFECTO = Path(os.environ.get('AUTOCATALOG_BACKUPS', BASE_DIR / 'backups'))
+# Rotación: todo lo de los últimos días, más el último de cada día y de cada semana.
+BACKUPS_CONSERVAR_TODO_DIAS = 2
+BACKUPS_DIARIOS = 7
+BACKUPS_SEMANALES = 4
 
 
 # Email

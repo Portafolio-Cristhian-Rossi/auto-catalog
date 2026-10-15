@@ -6,6 +6,7 @@ nada. El HTML se imprime con Microsoft Edge, que viene con Windows; si no está,
 Chromium de Playwright.
 """
 
+import logging
 import tempfile
 from dataclasses import dataclass, field
 from itertools import groupby
@@ -21,8 +22,11 @@ from django.utils.text import slugify
 from PIL import Image, ImageChops
 
 from inventario.models import Producto
+from respaldos import respaldo
 
 from .models import CatalogoGenerado, ItemCatalogo
+
+logger = logging.getLogger(__name__)
 
 PRODUCTOS_POR_PAGINA = 6
 # Las fotos originales pesan mucho: para el PDF se usa una copia en JPEG de este lado.
@@ -194,6 +198,11 @@ def generar(catalogo):
     productos = productos_para(catalogo)
     if not productos:
         raise ErrorDeGeneracion("No hay productos para este catálogo.")
+    try:
+        respaldo.hacer_backup("antes-de-generar")
+    except respaldo.ErrorDeRespaldo:
+        # Generar no pisa datos: si el disco de backups no está, igual se genera.
+        logger.warning("Se generó el catálogo sin backup previo", exc_info=True)
 
     paginas, secciones = armar_paginas(catalogo, productos)
     ahora = timezone.localtime(catalogo.generado)

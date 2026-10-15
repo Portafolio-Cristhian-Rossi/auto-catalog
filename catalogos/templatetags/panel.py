@@ -2,13 +2,46 @@
 
 from django import template
 
+from django.utils import timezone
+
 from inventario.models import Producto
+from respaldos import respaldo
+from respaldos.models import ConfiguracionRespaldos
 
 from .. import alertas
+
+# Más días que esto sin backup y la tarjeta se pone en rojo.
+DIAS_SIN_BACKUP_TOLERADOS = 2
 
 register = template.Library()
 
 MAXIMO_EN_LISTA = 10
+
+
+def estado_backups():
+    configuracion = ConfiguracionRespaldos.obtener()
+    # Si eligió una carpeta y no existe, lo más probable es que el disco no esté
+    # conectado. La carpeta por defecto, en cambio, se crea con el primer backup.
+    accesible = configuracion.usa_carpeta_por_defecto or configuracion.carpeta_destino.exists()
+    try:
+        ultimo = respaldo.ultimo() if accesible else None
+    except OSError:
+        ultimo, accesible = None, False
+    dias = (timezone.localdate() - ultimo.fecha.date()).days if ultimo else None
+    if not accesible or ultimo is None or dias > DIAS_SIN_BACKUP_TOLERADOS:
+        color = "mal"
+    elif configuracion.usa_carpeta_por_defecto:
+        color = "ojo"
+    else:
+        color = "bien"
+    return {
+        "backup_ultimo": ultimo,
+        "backup_dias": dias,
+        "backup_accesible": accesible,
+        "backup_carpeta": configuracion.carpeta_destino,
+        "backup_carpeta_por_defecto": configuracion.usa_carpeta_por_defecto,
+        "color_backups": color,
+    }
 
 
 @register.inclusion_tag("catalogos/panel_inicio.html", takes_context=True)
@@ -22,6 +55,7 @@ def panel_inicio(context):
     else:
         color = "bien"
     return {
+        **estado_backups(),
         "csrf_token": context.get("csrf_token"),
         "catalogos": catalogos,
         "color_catalogos": color,

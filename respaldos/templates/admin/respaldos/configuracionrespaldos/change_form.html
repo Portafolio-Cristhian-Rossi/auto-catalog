@@ -1,0 +1,56 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_field_sets %}
+<style>
+.backups { margin: 16px 0 24px; }
+.backups .aviso { border-left: 5px solid #d68910; padding: 8px 12px; background: var(--darkened-bg); margin: 8px 0 16px; }
+.backups table { width: 100%; }
+.backups td.numero { text-align: right; }
+.backups .meta { color: var(--body-quiet-color); }
+</style>
+<div class="backups">
+  <p>Carpeta actual: <code>{{ carpeta_destino }}</code></p>
+  {% if usa_carpeta_por_defecto %}
+  <p class="aviso">
+    Los backups se están guardando en la misma PC que la aplicación: si se rompe el disco,
+    se pierden los dos. Elegí arriba una carpeta de OneDrive o Google Drive, o un disco externo.
+  </p>
+  {% endif %}
+
+  <p>
+    <button type="submit" class="button" formaction="{% url 'admin:respaldos_hacer' %}" formmethod="post">
+      Hacer un backup ahora
+    </button>
+  </p>
+
+  <h2>Backups guardados ({{ backups|length }})</h2>
+  {% if backups %}
+  <table>
+    <thead><tr><th>Fecha</th><th>Motivo</th><th>Tamaño</th><th></th></tr></thead>
+    <tbody>
+      {% for b in backups %}
+      <tr>
+        <td>{{ b.fecha|date:"l d/m/Y H:i" }}</td>
+        <td>{{ b.motivo_legible }}</td>
+        <td class="numero">{{ b.tamano_mb|floatformat:1 }} MB</td>
+        <td><a href="{% url 'admin:respaldos_descargar' b.ruta.name %}">Descargar</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>Todavía no hay backups en esta carpeta.</p>
+  {% endif %}
+
+  <p class="meta">
+    Se hace uno por día, y además antes de importar productos y antes de generar un catálogo.
+    Se guardan todos los de los últimos 2 días, el último de cada uno de los últimos 7 días y
+    el último de cada una de las últimas 4 semanas.
+  </p>
+  <p class="meta">
+    <b>Para restaurar uno:</b> cerrá la aplicación (la ventana negra) y en la carpeta de la
+    aplicación corré <code>.venv\Scripts\python manage.py restaurar_backup "ruta\del\backup.zip"</code>.
+    Antes de restaurar se guarda un backup del estado actual, por las dudas.
+  </p>
+</div>
+{% endblock %}
