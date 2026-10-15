@@ -16,11 +16,6 @@ class Sistema(models.Model):
         default=0, help_text="Posición de la sección en el catálogo."
     )
     descripcion = models.TextField(blank=True)
-    imagen_portada = models.ImageField(
-        upload_to="sistemas/",
-        blank=True,
-        help_text="Foto grande para la página de apertura de la sección.",
-    )
 
     class Meta:
         ordering = ["orden", "nombre"]

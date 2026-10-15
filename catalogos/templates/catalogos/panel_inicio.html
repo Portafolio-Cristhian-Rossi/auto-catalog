@@ -36,11 +36,13 @@
     <form method="post" action="{% url 'admin:catalogos_catalogogenerado_add' %}">
       <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
       <input type="hidden" name="tipo" value="completo">
+      <input type="hidden" name="portada" value="{{ portada_por_defecto|default_if_none:'' }}">
       <input type="submit" value="Generar catálogo completo">
     </form>
     <form method="post" action="{% url 'admin:catalogos_catalogogenerado_add' %}">
       <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
       <input type="hidden" name="tipo" value="novedades">
+      <input type="hidden" name="portada" value="{{ portada_por_defecto|default_if_none:'' }}">
       <input type="submit" value="Generar novedades del mes">
     </form>
   </div>

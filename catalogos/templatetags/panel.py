@@ -9,6 +9,7 @@ from respaldos import respaldo
 from respaldos.models import ConfiguracionRespaldos
 
 from .. import alertas
+from ..models import DisenoCatalogo
 
 # Más días que esto sin backup y la tarjeta se pone en rojo.
 DIAS_SIN_BACKUP_TOLERADOS = 2
@@ -57,6 +58,7 @@ def panel_inicio(context):
     return {
         **estado_backups(),
         "csrf_token": context.get("csrf_token"),
+        "portada_por_defecto": DisenoCatalogo.obtener().portada_id,
         "catalogos": catalogos,
         "color_catalogos": color,
         "sin_stock": sin_stock[:MAXIMO_EN_LISTA],

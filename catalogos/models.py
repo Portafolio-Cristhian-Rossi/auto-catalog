@@ -1,9 +1,108 @@
-"""Catálogos PDF emitidos y la foto de qué productos llevaba cada uno."""
+"""Catálogos PDF emitidos, la foto de qué productos llevaba cada uno y su diseño."""
 
+from pathlib import Path
+
+from django.conf import settings
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 
-from inventario.models import Producto
+from inventario.models import Producto, Sistema
+
+# Logotipo propio sacado de los catálogos viejos. Se usa
+# cuando no se subió un logo.
+LOGOTIPO_EXTRAIDO = Path("identidad") / "logotipo_local.svg"
+
+
+class Imagen(models.Model):
+    """Biblioteca de imágenes para portadas y aperturas de sección: se suben de antemano
+    y después se eligen."""
+
+    nombre = models.CharField(max_length=80)
+    imagen = models.ImageField(
+        upload_to="imagenes_catalogo/",
+        help_text="Vertical (proporción A4, por ejemplo 2480 × 3508 px) para que llene la página sin recortes.",
+    )
+    subida = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["nombre"]
+        verbose_name = "imagen para el catálogo"
+        verbose_name_plural = "imágenes para el catálogo"
+
+    def __str__(self):
+        return self.nombre
+
+
+class DisenoCatalogo(models.Model):
+    """Identidad del catálogo. Hay una sola fila (ver obtener())."""
+
+    logo = models.FileField(
+        upload_to="identidad/",
+        blank=True,
+        validators=[FileExtensionValidator(["png", "jpg", "jpeg", "webp", "svg"])],
+        help_text=(
+            "Logo del negocio (PNG con fondo transparente o SVG). Si no hay, se usa el "
+            "logotipo propio de los catálogos anteriores."
+        ),
+    )
+    portada = models.ForeignKey(
+        Imagen,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="portada por defecto",
+        help_text="La que viene elegida al generar un catálogo. Sin imagen, la portada se arma con fotos de productos.",
+    )
+    textos_sobre_imagenes = models.BooleanField(
+        "escribir el título sobre las imágenes",
+        default=True,
+        help_text=(
+            "En la portada y en las aperturas de sección con imagen, agrega una franja con "
+            "el logo y el título. Desmarcalo si las imágenes ya traen sus propios textos."
+        ),
+    )
+
+    class Meta:
+        verbose_name = "diseño del catálogo"
+        verbose_name_plural = "diseño del catálogo"
+
+    def __str__(self):
+        return "Diseño del catálogo"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def obtener(cls):
+        diseno, _ = cls.objects.get_or_create(pk=1)
+        return diseno
+
+    @property
+    def ruta_logo(self):
+        """El logo subido; si no hay, el extraído de los PDF; si tampoco, None."""
+        if self.logo and Path(self.logo.path).exists():
+            return Path(self.logo.path)
+        extraido = Path(settings.MEDIA_ROOT) / LOGOTIPO_EXTRAIDO
+        return extraido if extraido.exists() else None
+
+
+class AperturaSeccion(models.Model):
+    """Imagen de la página de apertura de una sección (un sistema)."""
+
+    diseno = models.ForeignKey(DisenoCatalogo, on_delete=models.CASCADE, related_name="aperturas")
+    sistema = models.OneToOneField(Sistema, on_delete=models.CASCADE, related_name="apertura")
+    imagen = models.ForeignKey(Imagen, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        ordering = ["sistema__orden"]
+        verbose_name = "imagen de sección"
+        verbose_name_plural = "imágenes de las secciones"
+
+    def __str__(self):
+        return f"{self.sistema} → {self.imagen}"
 
 MESES = [
     "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
@@ -31,6 +130,15 @@ class CatalogoGenerado(models.Model):
     generado = models.DateTimeField(default=timezone.now)
     archivo = models.FileField(upload_to="catalogos/", blank=True)
     paginas = models.PositiveSmallIntegerField("páginas", default=0)
+    portada = models.ForeignKey(
+        Imagen,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="imagen de portada",
+        help_text="Sin imagen, la portada se arma con fotos de productos.",
+    )
 
     class Meta:
         ordering = ["-generado"]

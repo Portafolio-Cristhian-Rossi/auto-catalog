@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseNotAllowed, HttpResponseRedirect
@@ -7,9 +8,136 @@ from django.utils.html import format_html, format_html_join
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
 
+from inventario.models import Sistema
+
 from . import alertas
 from .generador import ErrorDeGeneracion, generar
-from .models import CatalogoGenerado, ItemCatalogo
+from .models import AperturaSeccion, CatalogoGenerado, DisenoCatalogo, Imagen, ItemCatalogo
+from .widgets import SelectorDeImagen
+
+
+def _miniatura(archivo, alto=60):
+    if not archivo:
+        return "—"
+    return format_html('<img src="{}" style="height:{}px;border-radius:3px">', archivo.url, alto)
+
+
+def _campo_de_imagen(db_field, kwargs):
+    """Las portadas se eligen viendo las miniaturas de la biblioteca."""
+    kwargs["widget"] = SelectorDeImagen
+    kwargs["empty_label"] = "Sin imagen"
+    return kwargs
+
+
+@admin.register(Imagen)
+class ImagenAdmin(admin.ModelAdmin):
+    list_display = ["miniatura", "nombre", "subida", "donde_se_usa"]
+    list_display_links = ["miniatura", "nombre"]
+    search_fields = ["nombre"]
+    fields = ["nombre", "imagen", "vista_previa"]
+    readonly_fields = ["vista_previa"]
+
+    @admin.display(description="")
+    def miniatura(self, obj):
+        return _miniatura(obj.imagen, 70)
+
+    @admin.display(description="vista previa")
+    def vista_previa(self, obj):
+        return _miniatura(obj.imagen, 300)
+
+    @admin.display(description="se usa en")
+    def donde_se_usa(self, obj):
+        usos = []
+        if DisenoCatalogo.objects.filter(portada=obj).exists():
+            usos.append("portada por defecto")
+        usos += [f"sección {a.sistema}" for a in AperturaSeccion.objects.filter(imagen=obj).select_related("sistema")]
+        return ", ".join(usos) or "—"
+
+
+class AperturaSeccionInline(admin.TabularInline):
+    model = AperturaSeccion
+    fields = ["sistema", "imagen", "vista_previa"]
+    readonly_fields = ["vista_previa"]
+    extra = 0
+
+    @admin.display(description="")
+    def vista_previa(self, obj):
+        return _miniatura(obj.imagen.imagen if obj.pk else None, 70)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        campo = super().formfield_for_dbfield(db_field, request, **kwargs)
+        # Sin los íconos de editar/ver al lado de cada lista; en la imagen queda el "+"
+        # para subir una nueva sin salir de la pantalla. (Los íconos los agrega el admin
+        # al final, por eso se ajustan acá y no en formfield_for_foreignkey.)
+        if db_field.name in ("sistema", "imagen"):
+            widget = campo.widget
+            widget.can_change_related = widget.can_view_related = widget.can_delete_related = False
+            widget.can_add_related = db_field.name == "imagen"
+        return campo
+
+    def get_extra(self, request, obj=None, **kwargs):
+        # Una fila vacía por cada sección que todavía no tiene imagen.
+        con_imagen = obj.aperturas.count() if obj else 0
+        return max(Sistema.objects.count() - con_imagen, 0)
+
+    def get_max_num(self, request, obj=None, **kwargs):
+        return Sistema.objects.count()
+
+
+@admin.register(DisenoCatalogo)
+class DisenoCatalogoAdmin(admin.ModelAdmin):
+    """Una sola pantalla: logo, portada por defecto e imagen de cada sección."""
+
+    fields = ["logo", "logo_en_uso", "portada", "textos_sobre_imagenes"]
+    readonly_fields = ["logo_en_uso"]
+    inlines = [AperturaSeccionInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        diseno = DisenoCatalogo.obtener()
+        return HttpResponseRedirect(
+            reverse("admin:catalogos_disenocatalogo_change", args=[diseno.pk])
+        )
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        DisenoCatalogo.obtener()  # por si todavía no existe la fila
+        extra_context = {
+            **(extra_context or {}),
+            "title": "Diseño del catálogo",
+            "show_save_and_continue": False,
+            "show_save_and_add_another": False,
+        }
+        return super().change_view(request, "1", form_url, extra_context)
+
+    def response_change(self, request, obj):
+        self.message_user(request, "Diseño guardado. Se usa a partir del próximo catálogo que generes.")
+        return HttpResponseRedirect(request.path)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "portada":
+            kwargs = _campo_de_imagen(db_field, kwargs)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    @admin.display(description="logo que se está usando")
+    def logo_en_uso(self, obj):
+        if obj.logo:
+            origen = "el logo subido"
+            url = obj.logo.url
+        elif obj.ruta_logo:
+            origen = "el logotipo propio de los catálogos anteriores (porque no hay uno subido)"
+            url = f"{settings.MEDIA_URL}identidad/{obj.ruta_logo.name}"
+        else:
+            return "Ninguno: el catálogo escribe “Mi bicicletería” en letra común."
+        return format_html(
+            '<img src="{}" style="height:48px;background:#fff;padding:6px;border:1px solid #ddd">'
+            '<br><span style="color:var(--body-quiet-color)">Es {}.</span>',
+            url, origen,
+        )
 
 
 class ItemInline(admin.TabularInline):
@@ -33,11 +161,20 @@ class CatalogoGeneradoAdmin(admin.ModelAdmin):
 
     def get_fields(self, request, obj=None):
         if obj is None:
-            return ["tipo", "titulo", "incluir_sin_stock"]
+            return ["tipo", "titulo", "incluir_sin_stock", "portada"]
         return [
-            "tipo", "titulo", "incluir_sin_stock", "generado", "paginas", "descargar",
+            "tipo", "titulo", "incluir_sin_stock", "portada", "generado", "paginas", "descargar",
             "cambios_desde_que_se_emitio",
         ]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "portada":
+            kwargs = _campo_de_imagen(db_field, kwargs)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def get_changeform_initial_data(self, request):
+        # La portada viene elegida con la del diseño; se puede cambiar para este catálogo.
+        return {"portada": DisenoCatalogo.obtener().portada_id, **super().get_changeform_initial_data(request)}
 
     def get_readonly_fields(self, request, obj=None):
         # Un catálogo emitido no se edita: si algo cambió, se genera uno nuevo.
@@ -111,6 +248,7 @@ class CatalogoGeneradoAdmin(admin.ModelAdmin):
             tipo=original.tipo,
             titulo=original.titulo,
             incluir_sin_stock=original.incluir_sin_stock,
+            portada=original.portada,
         )
         try:
             generar(nuevo)
@@ -135,7 +273,12 @@ class CatalogoGeneradoAdmin(admin.ModelAdmin):
         )
 
     def add_view(self, request, form_url="", extra_context=None):
-        extra_context = {**(extra_context or {}), "title": "Generar catálogo"}
+        extra_context = {
+            **(extra_context or {}),
+            "title": "Generar catálogo",
+            "show_save_and_add_another": False,
+            "show_save_and_continue": False,
+        }
         return super().add_view(request, form_url, extra_context)
 
     def save_model(self, request, obj, form, change):

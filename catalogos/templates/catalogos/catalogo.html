@@ -311,7 +311,6 @@ a { color: inherit; text-decoration: none; }
   grid-auto-rows: 1fr;
   gap: 5mm;
 }
-.apertura .imagen-seccion.unica { display: block; }
 .apertura .imagen-seccion div {
   background: var(--fondo);
   border-radius: 3mm;
@@ -322,17 +321,91 @@ a { color: inherit; text-decoration: none; }
   min-height: 0;
 }
 .apertura .imagen-seccion img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.apertura .imagen-seccion.unica img { width: 100%; height: 100%; object-fit: cover; border-radius: 3mm; }
 .apertura .pie { left: 74mm; }
+
+/* Logo principal (imagen subida o logotipo extraído) */
+.logo-principal { display: block; object-fit: contain; object-position: left center; }
+.encabezado .logo-principal { height: 11mm; max-width: 85mm; }
+.portada > .logo-principal { position: absolute; top: 22mm; left: 16mm; height: 26mm; max-width: 170mm; }
+
+/* Portada y aperturas con una imagen elegida: la imagen ocupa toda la página */
+.con-imagen .fondo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.con-imagen .banda {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  background: rgba(255, 255, 255, 0.93);
+  border-top: 2mm solid var(--rojo);
+  padding: 8mm 16mm 9mm;
+}
+.con-imagen .banda .marca { position: static; font-size: 40pt; }
+.con-imagen .banda .logo-principal { height: 16mm; max-width: 150mm; }
+.portada.con-imagen h1 {
+  font-size: 26pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin: 4mm 0 3mm;
+}
+.con-imagen .banda .marcas-banda { display: flex; align-items: center; gap: 8mm; height: 9mm; margin-bottom: 3mm; }
+.con-imagen .banda .marcas-banda img { height: 100%; max-width: 32mm; object-fit: contain; }
+.con-imagen .banda .datos-banda {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9pt;
+  color: var(--gris);
+}
+.con-imagen .banda .datos-banda b { color: var(--negro); }
+.apertura.con-imagen .banda { display: flex; align-items: center; gap: 8mm; }
+.apertura.con-imagen .num-banda { font-size: 64pt; font-weight: 900; color: var(--rojo); line-height: 1; }
+/* static: si no, hereda la posición absoluta de la apertura sin imagen */
+.apertura.con-imagen h2 { position: static; font-size: 28pt; font-weight: 900; text-transform: uppercase; }
+.apertura.con-imagen .tipos-banda { font-size: 9pt; color: var(--gris); margin-top: 1.5mm; }
+/* Número de página y vuelta al índice, siempre visibles aunque no haya franja */
+.con-imagen .pie-flotante {
+  position: absolute;
+  top: 6mm; right: 8mm;
+  display: flex;
+  gap: 5mm;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 3mm;
+  padding: 1.5mm 4mm;
+  font-size: 9pt;
+}
+.con-imagen .pie-flotante a { color: var(--rojo); font-weight: 700; }
+.con-imagen .pie-flotante .numero { font-weight: 800; }
 </style>
 </head>
 <body>
 {% for pagina in paginas %}
 
-{% if pagina.tipo == "portada" %}
+{% if pagina.tipo == "portada" and imagen_portada %}
+<section class="pagina portada con-imagen">
+  <img class="fondo" src="{{ imagen_portada }}" alt="">
+  {% if textos_sobre_imagenes %}
+  <div class="banda">
+    {% include "catalogos/_logo.html" %}
+    <h1>{{ titulo }}</h1>
+    {% if marcas %}
+    <div class="marcas-banda">{% for nombre, logo_marca in marcas %}<img src="{{ logo_marca }}" alt="{{ nombre }}">{% endfor %}</div>
+    {% endif %}
+    <div class="datos-banda">
+      <span><b>{{ total_productos }}</b> productos{% if con_indice %} · <b>{{ secciones|length }}</b> secciones{% endif %}</span>
+      <span>Precios en US$ con IVA incluido · actualizado al <b>{{ fecha|date:"d/m/Y" }}</b></span>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+{% elif pagina.tipo == "portada" %}
 <section class="pagina portada">
   <div class="franja"></div>
-  <div class="marca">Mi bicicletería</div>
+  {% include "catalogos/_logo.html" %}
   <h1 class="titulo">{{ titulo }}</h1>
   <p class="bajada">Repuestos y accesorios para bicicleta</p>
   <div class="collage">
@@ -341,7 +414,7 @@ a { color: inherit; text-decoration: none; }
   {% if marcas %}
   <div class="marcas">
     <span>Marcas</span>
-    {% for nombre, logo in marcas %}<img src="{{ logo }}" alt="{{ nombre }}">{% endfor %}
+    {% for nombre, logo_marca in marcas %}<img src="{{ logo_marca }}" alt="{{ nombre }}">{% endfor %}
   </div>
   {% endif %}
   <div class="datos">
@@ -353,7 +426,7 @@ a { color: inherit; text-decoration: none; }
 {% elif pagina.tipo == "indice" %}
 <section class="pagina indice" id="indice">
   <div class="encabezado">
-    <div class="marca">Mi bicicletería</div>
+    {% include "catalogos/_logo.html" %}
     <div class="donde">{{ titulo }}</div>
   </div>
   <h2>Índice</h2>
@@ -373,6 +446,21 @@ a { color: inherit; text-decoration: none; }
   <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span><span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
+{% elif pagina.tipo == "apertura" and pagina.seccion.imagen %}
+<section class="pagina apertura con-imagen" id="seccion-{{ pagina.seccion.numero }}">
+  <img class="fondo" src="{{ pagina.seccion.imagen }}" alt="">
+  {% if textos_sobre_imagenes %}
+  <div class="banda">
+    <span class="num-banda">{{ pagina.seccion.numero }}</span>
+    <div>
+      <h2>{{ pagina.seccion.sistema.nombre }}</h2>
+      <div class="tipos-banda">{% for tipo in pagina.seccion.tipos %}{{ tipo.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="pie-flotante"><a href="#indice">← Índice</a><span class="numero">{{ pagina.numero }}</span></div>
+</section>
+
 {% elif pagina.tipo == "apertura" %}
 <section class="pagina apertura" id="seccion-{{ pagina.seccion.numero }}">
   <div class="lateral"></div>
@@ -382,20 +470,16 @@ a { color: inherit; text-decoration: none; }
   <ul class="lista-tipos">
     {% for tipo in pagina.seccion.tipos %}<li>{{ tipo.nombre }}</li>{% endfor %}
   </ul>
-  {% if pagina.seccion.imagen_portada %}
-  <div class="imagen-seccion unica"><img src="{{ pagina.seccion.imagen_portada }}" alt=""></div>
-  {% else %}
   <div class="imagen-seccion">
     {% for foto in pagina.seccion.fotos_portada %}<div><img src="{{ foto }}" alt=""></div>{% endfor %}
   </div>
-  {% endif %}
   <div class="pie"><a href="#indice">← Índice</a><span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% else %}
 <section class="pagina">
   <div class="encabezado">
-    <div class="marca">Mi bicicletería</div>
+    {% include "catalogos/_logo.html" %}
     <div class="donde">
       {% if pagina.seccion %}<span>{{ pagina.seccion.numero }}</span> · {{ pagina.seccion.sistema.nombre }}{% else %}{{ titulo }}{% endif %}
     </div>

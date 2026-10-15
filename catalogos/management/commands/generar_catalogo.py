@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from catalogos.generador import ErrorDeGeneracion, generar
-from catalogos.models import CatalogoGenerado
+from catalogos.models import CatalogoGenerado, DisenoCatalogo
 
 
 class Command(BaseCommand):
@@ -13,12 +13,18 @@ class Command(BaseCommand):
         )
         parser.add_argument("--titulo", default="")
         parser.add_argument("--incluir-sin-stock", action="store_true")
+        parser.add_argument(
+            "--sin-portada",
+            action="store_true",
+            help="Portada con fotos de productos, aunque el diseño tenga una imagen elegida.",
+        )
 
     def handle(self, *args, **opciones):
         catalogo = CatalogoGenerado(
             tipo=opciones["tipo"],
             titulo=opciones["titulo"],
             incluir_sin_stock=opciones["incluir_sin_stock"],
+            portada=None if opciones["sin_portada"] else DisenoCatalogo.obtener().portada,
         )
         try:
             generar(catalogo)

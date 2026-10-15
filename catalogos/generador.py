@@ -24,7 +24,7 @@ from PIL import Image, ImageChops
 from inventario.models import Producto
 from respaldos import respaldo
 
-from .models import CatalogoGenerado, ItemCatalogo
+from .models import CatalogoGenerado, DisenoCatalogo, ItemCatalogo
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,8 @@ LADO_FOTO_PDF = 700
 CARPETA_FOTOS_PDF = "cache_pdf"
 # Subirlo cuando cambie cómo se preparan las fotos, para no reusar copias viejas.
 VERSION_FOTOS_PDF = 2
+# Imágenes de página completa (portada, aperturas): A4 a unos 200 ppp.
+LADO_IMAGEN_PAGINA = 2400
 
 
 class ErrorDeGeneracion(Exception):
@@ -53,6 +55,7 @@ class Seccion:
     sistema: object
     pagina: int = 0
     fichas: list = field(default_factory=list)
+    imagen: str = ""  # URI de la imagen de apertura elegida, o "" para usar fotos
 
     @property
     def tipos(self):
@@ -66,12 +69,6 @@ class Seccion:
     @property
     def fotos_portada(self):
         return [f.foto for f in self.fichas if f.foto][:4]
-
-    @property
-    def imagen_portada(self):
-        """Foto de apertura cargada en el sistema; si no hay, se usan las de los productos."""
-        imagen = self.sistema.imagen_portada
-        return Path(imagen.path).as_uri() if imagen else ""
 
 
 @dataclass
@@ -120,20 +117,30 @@ def foto_para_pdf(producto):
 
 
 def logo_de(marca):
+    if marca is None or not marca.logo:
+        return ""
+    origen = Path(marca.logo.path)
+    return logo_recortado(origen, f"marca{marca.pk}") if origen.exists() else ""
+
+
+def logo_principal(diseno):
+    """El logo del negocio: el subido, o el logotipo extraído de los PDF, o "" (texto)."""
+    origen = diseno.ruta_logo
+    return logo_recortado(origen, "principal") if origen else ""
+
+
+def logo_recortado(origen, clave):
     """Copia del logo sin el margen vacío, con caché.
 
     Los logos que se suben suelen venir con mucho aire alrededor (por ejemplo, un
     cuadrado de 1024 px con el logo en una franja finita) y en la ficha quedarían
-    diminutos. Se conserva la transparencia.
+    diminutos. Se conserva la transparencia. Un SVG se usa tal cual.
     """
-    if marca is None or not marca.logo:
-        return ""
-    origen = Path(marca.logo.path)
-    if not origen.exists():
-        return ""
+    if origen.suffix.lower() == ".svg":
+        return origen.as_uri()
     carpeta = Path(settings.MEDIA_ROOT) / CARPETA_FOTOS_PDF
     carpeta.mkdir(parents=True, exist_ok=True)
-    destino = carpeta / f"logo_{marca.pk}_{int(origen.stat().st_mtime)}_v{VERSION_FOTOS_PDF}.png"
+    destino = carpeta / f"logo_{clave}_{int(origen.stat().st_mtime)}_v{VERSION_FOTOS_PDF}.png"
     if not destino.exists():
         with Image.open(origen) as im:
             im = im.convert("RGBA")
@@ -142,6 +149,26 @@ def logo_de(marca):
             if caja:
                 im = im.crop(caja)
             im.save(destino)
+    return destino.as_uri()
+
+
+def imagen_de_pagina(imagen):
+    """Copia en JPEG, del tamaño justo para una página A4, de una imagen de la biblioteca."""
+    if imagen is None:
+        return ""
+    origen = Path(imagen.imagen.path)
+    if not origen.exists():
+        return ""
+    carpeta = Path(settings.MEDIA_ROOT) / CARPETA_FOTOS_PDF
+    carpeta.mkdir(parents=True, exist_ok=True)
+    destino = carpeta / f"pagina_{imagen.pk}_{int(origen.stat().st_mtime)}_v{VERSION_FOTOS_PDF}.jpg"
+    if not destino.exists():
+        with Image.open(origen) as im:
+            im = im.convert("RGBA")
+            fondo = Image.new("RGB", im.size, "white")
+            fondo.paste(im, mask=im.getchannel("A"))
+            fondo.thumbnail((LADO_IMAGEN_PAGINA, LADO_IMAGEN_PAGINA))
+            fondo.save(destino, "JPEG", quality=88)
     return destino.as_uri()
 
 
@@ -175,7 +202,9 @@ def recortar_margen(imagen):
     )
 
 
-def armar_paginas(catalogo, productos):
+def armar_paginas(catalogo, productos, aperturas=None):
+    """Reparte los productos en páginas. aperturas: {id de sistema: URI de su imagen}."""
+    aperturas = aperturas or {}
     fichas = [Ficha(p, foto_para_pdf(p), logo_de(p.marca)) for p in productos]
     completo = catalogo.tipo == CatalogoGenerado.Tipo.COMPLETO
 
@@ -185,7 +214,7 @@ def armar_paginas(catalogo, productos):
         paginas.append(Pagina("indice", 2))
         por_sistema = groupby(fichas, key=lambda f: f.producto.tipo_pieza.sistema)
         for numero, (sistema, grupo) in enumerate(por_sistema, 1):
-            seccion = Seccion(numero, sistema, fichas=list(grupo))
+            seccion = Seccion(numero, sistema, fichas=list(grupo), imagen=aperturas.get(sistema.pk, ""))
             seccion.pagina = len(paginas) + 1
             secciones.append(seccion)
             paginas.append(Pagina("apertura", seccion.pagina, seccion))
@@ -245,7 +274,12 @@ def generar(catalogo):
         # Generar no pisa datos: si el disco de backups no está, igual se genera.
         logger.warning("Se generó el catálogo sin backup previo", exc_info=True)
 
-    paginas, secciones = armar_paginas(catalogo, productos)
+    diseno = DisenoCatalogo.obtener()
+    aperturas = {
+        a.sistema_id: imagen_de_pagina(a.imagen)
+        for a in diseno.aperturas.select_related("imagen")
+    }
+    paginas, secciones = armar_paginas(catalogo, productos, aperturas)
     ahora = timezone.localtime(catalogo.generado)
     html = render_to_string(
         "catalogos/catalogo.html",
@@ -259,6 +293,9 @@ def generar(catalogo):
             "con_indice": bool(secciones),
             "fotos_portada": portada(secciones, paginas),
             "marcas": marcas_con_logo(paginas),
+            "logo": logo_principal(diseno),
+            "imagen_portada": imagen_de_pagina(catalogo.portada),
+            "textos_sobre_imagenes": diseno.textos_sobre_imagenes,
         },
     )
 
