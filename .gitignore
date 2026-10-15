@@ -1,0 +1,12 @@
+# Entorno de Python
+.venv/
+__pycache__/
+*.pyc
+
+# Datos del negocio: base, fotos y clave secreta (se respaldan con los backups, no con git)
+samples/
+data/
+backups/
+
+# Catálogos generados
+salida/

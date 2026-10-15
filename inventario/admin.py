@@ -1,0 +1,196 @@
+from django.contrib import admin
+from django.utils.html import format_html, format_html_join
+
+from .models import (
+    Atributo,
+    Etiqueta,
+    FotoProducto,
+    Marca,
+    Producto,
+    Sistema,
+    TipoPieza,
+    ValorAtributo,
+)
+
+admin.site.site_header = "AutoCatalog"
+admin.site.site_title = "AutoCatalog"
+admin.site.index_title = "Panel"
+
+
+def _miniatura(imagen, alto=60):
+    if not imagen:
+        return "—"
+    return format_html('<img src="{}" style="height:{}px">', imagen.url, alto)
+
+
+class TipoPiezaInline(admin.TabularInline):
+    model = TipoPieza
+    extra = 0
+
+
+@admin.register(Sistema)
+class SistemaAdmin(admin.ModelAdmin):
+    list_display = ["nombre", "orden", "cantidad_productos"]
+    list_editable = ["orden"]
+    inlines = [TipoPiezaInline]
+
+    @admin.display(description="productos")
+    def cantidad_productos(self, obj):
+        return Producto.objects.filter(tipo_pieza__sistema=obj).count()
+
+
+class AtributoInline(admin.TabularInline):
+    model = Atributo
+    extra = 0
+
+
+@admin.register(TipoPieza)
+class TipoPiezaAdmin(admin.ModelAdmin):
+    list_display = ["nombre", "sistema", "orden"]
+    list_filter = ["sistema"]
+    list_editable = ["orden"]
+    search_fields = ["nombre", "sistema__nombre"]
+    inlines = [AtributoInline]
+
+
+@admin.register(Marca)
+class MarcaAdmin(admin.ModelAdmin):
+    list_display = ["nombre", "logo_chico"]
+    search_fields = ["nombre"]
+
+    @admin.display(description="logo")
+    def logo_chico(self, obj):
+        return _miniatura(obj.logo, 30)
+
+
+@admin.register(Etiqueta)
+class EtiquetaAdmin(admin.ModelAdmin):
+    search_fields = ["nombre"]
+
+
+class FotoInline(admin.TabularInline):
+    model = FotoProducto
+    extra = 1
+    fields = ["vista_previa", "imagen", "orden"]
+    readonly_fields = ["vista_previa"]
+
+    @admin.display(description="vista previa")
+    def vista_previa(self, obj):
+        return _miniatura(obj.imagen, 80)
+
+
+class ValorAtributoInline(admin.TabularInline):
+    model = ValorAtributo
+    extra = 0
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        # Solo se ofrecen los atributos del tipo de pieza del producto.
+        producto = getattr(request, "_producto_en_edicion", None)
+        if db_field.name == "atributo" and producto is not None:
+            kwargs["queryset"] = Atributo.objects.filter(tipo_pieza=producto.tipo_pieza)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def get_extra(self, request, obj=None, **kwargs):
+        if obj is None:
+            return 0
+        return max(obj.tipo_pieza.atributos.count() - obj.valores.count(), 0)
+
+
+class EstadoStockFilter(admin.SimpleListFilter):
+    title = "stock"
+    parameter_name = "stock"
+
+    def lookups(self, request, model_admin):
+        return [("sin", "Sin stock"), ("bajo", "Bajo el mínimo"), ("ok", "Con stock")]
+
+    def queryset(self, request, queryset):
+        if self.value() == "sin":
+            return queryset.filter(stock_actual=0)
+        if self.value() == "bajo":
+            return queryset.bajo_minimo()
+        if self.value() == "ok":
+            return queryset.filter(stock_actual__gt=0)
+        return queryset
+
+
+@admin.register(Producto)
+class ProductoAdmin(admin.ModelAdmin):
+    list_display = [
+        "foto",
+        "codigo",
+        "nombre",
+        "tipo_pieza",
+        "marca",
+        "precio",
+        "stock_actual",
+        "alerta",
+        "estado",
+        "revisar",
+    ]
+    list_display_links = ["codigo", "nombre"]
+    list_editable = ["precio", "stock_actual"]
+    list_filter = [
+        EstadoStockFilter,
+        "estado",
+        "revisar",
+        "tipo_pieza__sistema",
+        "tipo_pieza",
+        "marca",
+        "etiquetas",
+    ]
+    search_fields = ["codigo", "nombre", "vinetas"]
+    autocomplete_fields = ["tipo_pieza", "marca"]
+    filter_horizontal = ["etiquetas"]
+    list_select_related = ["tipo_pieza__sistema", "marca"]
+    list_per_page = 50
+    inlines = [FotoInline, ValorAtributoInline]
+    fieldsets = [
+        (None, {"fields": ["codigo", "nombre", "marca", "tipo_pieza", "vinetas", "precio"]}),
+        ("Stock y estado", {"fields": ["stock_actual", "stock_minimo", "estado", "fecha_alta"]}),
+        ("Organización", {"fields": ["etiquetas"]}),
+        ("Revisión", {"fields": ["revisar", "nota_revision"], "classes": ["collapse"]}),
+    ]
+    actions = ["discontinuar", "reactivar", "marcar_revisado"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("fotos")
+
+    def get_form(self, request, obj=None, **kwargs):
+        request._producto_en_edicion = obj
+        return super().get_form(request, obj, **kwargs)
+
+    @admin.display(description="")
+    def foto(self, obj):
+        fotos = list(obj.fotos.all())
+        return _miniatura(fotos[0].imagen if fotos else None, 40)
+
+    @admin.display(description="")
+    def alerta(self, obj):
+        sellos = []
+        if obj.sin_stock:
+            sellos.append(("#c0392b", "SIN STOCK"))
+        elif obj.bajo_minimo:
+            sellos.append(("#d68910", "BAJO MÍNIMO"))
+        if obj.es_nuevo:
+            sellos.append(("#1e8449", "NUEVO"))
+        return format_html_join(
+            " ",
+            '<span style="color:#fff;background:{};padding:1px 6px;border-radius:3px;'
+            'font-size:11px;white-space:nowrap">{}</span>',
+            sellos,
+        )
+
+    @admin.action(description="Discontinuar los productos seleccionados")
+    def discontinuar(self, request, queryset):
+        n = queryset.update(estado=Producto.Estado.DISCONTINUADO)
+        self.message_user(request, f"{n} productos discontinuados.")
+
+    @admin.action(description="Reactivar los productos seleccionados")
+    def reactivar(self, request, queryset):
+        n = queryset.update(estado=Producto.Estado.ACTIVO)
+        self.message_user(request, f"{n} productos reactivados.")
+
+    @admin.action(description="Marcar como revisados")
+    def marcar_revisado(self, request, queryset):
+        n = queryset.update(revisar=False)
+        self.message_user(request, f"{n} productos marcados como revisados.")
