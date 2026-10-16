@@ -179,6 +179,43 @@ a { color: inherit; text-decoration: none; }
   padding: 0.8mm 2mm;
   border-radius: 1mm;
 }
+/* Ficha con versiones: abajo, a todo el ancho, una fila por versión con su código y precio */
+.ficha .versiones { grid-column: 1 / -1; width: 100%; border-collapse: collapse; margin-top: 1.5mm; font-size: 8.5pt; }
+.ficha .versiones td { padding: 0.9mm 0; border-top: 0.3mm solid var(--linea); vertical-align: middle; }
+.ficha .versiones .version { font-weight: 700; padding-right: 2mm; line-height: 1.2; }
+.ficha .versiones .codigo-version { color: var(--gris); font-size: 7pt; white-space: nowrap; padding-right: 2mm; }
+.ficha .versiones .codigo-version b { color: var(--negro); }
+.ficha .versiones .precio-version { text-align: right; white-space: nowrap; }
+.ficha .versiones .precio-version span {
+  background: var(--celeste);
+  border-radius: 1.5mm;
+  padding: 0.5mm 2mm;
+  font-size: 10pt;
+  font-weight: 800;
+}
+.ficha .versiones tr.version-sin-stock { opacity: 0.45; }
+.ficha .versiones .rotulo-sin-stock {
+  display: inline-block;
+  background: var(--negro);
+  color: #fff;
+  font-size: 6pt;
+  letter-spacing: 0.1em;
+  padding: 0.3mm 1.2mm;
+  border-radius: 0.8mm;
+  margin-left: 1mm;
+}
+
+/* Ficha ancha: ocupa la fila entera y muestra todas sus fotos */
+.ficha.ancha { grid-column: 1 / -1; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.ficha.ancha .foto.galeria { display: flex; gap: 3mm; }
+.ficha.ancha .foto.galeria img {
+  position: static;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: 100%;
+}
+
 .ficha.sin-stock::after {
   content: "";
   position: absolute;
@@ -535,24 +572,37 @@ a { color: inherit; text-decoration: none; }
   </div>
   <div class="grilla">
     {% for ficha in pagina.fichas %}{% with p=ficha.producto %}
-    <article class="ficha{% if not p.en_stock %} sin-stock{% endif %}">
+    <article class="ficha{% if ficha.ancha %} ancha{% endif %}{% if ficha.grupo %} con-versiones{% endif %}{% if ficha.sin_stock %} sin-stock{% endif %}">
       <div class="cabecera">
-        <h3>{{ p.nombre }}</h3>
+        <h3>{{ ficha.nombre }}</h3>
         {% if ficha.logo_marca %}<img class="logo-marca" src="{{ ficha.logo_marca }}" alt="{{ p.marca.nombre }}">{% endif %}
       </div>
-      <div class="foto">
-        {% if ficha.foto %}<img src="{{ ficha.foto }}" alt="">{% endif %}
-        {% if p.es_nuevo %}<span class="sello-nuevo">NUEVO</span>{% endif %}
+      <div class="foto{% if ficha.ancha and ficha.fotos|length > 1 %} galeria{% endif %}">
+        {% if ficha.ancha %}{% for foto in ficha.fotos %}<img src="{{ foto }}" alt="">{% endfor %}
+        {% elif ficha.foto %}<img src="{{ ficha.foto }}" alt="">{% endif %}
+        {% if ficha.es_nuevo %}<span class="sello-nuevo">NUEVO</span>{% endif %}
       </div>
       <div class="texto">
-        <div class="tipo">{{ p.tipo_pieza.nombre }}</div>
-        <ul>{% for v in p.lista_vinetas %}<li>{{ v }}</li>{% endfor %}</ul>
+        <div class="tipo">{{ ficha.rotulo_tipo }}</div>
+        <ul>{% for v in ficha.vinetas %}<li>{{ v }}</li>{% endfor %}</ul>
       </div>
+      {% if ficha.grupo %}
+        <table class="versiones">
+          {% for v in ficha.productos %}
+          <tr{% if not v.en_stock %} class="version-sin-stock"{% endif %}>
+            <td class="version">{{ v.version|default:v.nombre }}{% if not v.en_stock %}<span class="rotulo-sin-stock">SIN STOCK</span>{% endif %}</td>
+            <td class="codigo-version"><b>{{ v.codigo }}</b></td>
+            <td class="precio-version">{% if v.precio is not None %}<span>US$ {{ v.precio|floatformat:2 }}</span>{% else %}<span>Consultar</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </table>
+      {% else %}
       <div class="abajo">
         <span class="codigo">Código <b>{{ p.codigo }}</b></span>
         {% if p.precio is not None %}<span class="precio">US$ {{ p.precio|floatformat:2 }}</span>{% else %}<span class="precio consultar">Consultar</span>{% endif %}
       </div>
-      {% if not p.en_stock %}<div class="banda-sin-stock">SIN STOCK</div>{% endif %}
+      {% endif %}
+      {% if ficha.sin_stock %}<div class="banda-sin-stock">SIN STOCK</div>{% endif %}
     </article>
     {% endwith %}{% endfor %}
   </div>

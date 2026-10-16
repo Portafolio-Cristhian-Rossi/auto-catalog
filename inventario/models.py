@@ -85,6 +85,62 @@ class Etiqueta(models.Model):
         return self.nombre
 
 
+class TamanoFicha(models.TextChoices):
+    """Cuánto lugar ocupa la ficha en la página del catálogo (2 módulos por fila)."""
+
+    AUTOMATICO = "auto", "Automático"
+    NORMAL = "normal", "Normal (un módulo)"
+    ANCHA = "ancha", "Ancha (la fila entera)"
+
+
+class GrupoVersiones(models.Model):
+    """Un producto que se vende en varias versiones: una sola ficha en el catálogo.
+
+    Cada versión es un Producto con su código, precio y stock (así las alertas, la
+    importación y el registro de catálogos no cambian); el grupo pone lo compartido:
+    nombre, viñetas y fotos. Por ejemplo, "Adaptador de válvula" con las versiones
+    "Francesas" (AVF001) y "Americanas" (AVA002).
+    """
+
+    nombre = models.CharField(max_length=150)
+    vinetas = models.TextField(
+        "viñetas", blank=True, help_text="Lo que comparten todas las versiones. Una por línea."
+    )
+    tamano_ficha = models.CharField(
+        "tamaño de la ficha",
+        max_length=10,
+        choices=TamanoFicha,
+        default=TamanoFicha.AUTOMATICO,
+        help_text="Automático: ancha si tiene 3 fotos o más, o 4 versiones o más.",
+    )
+
+    class Meta:
+        ordering = ["nombre"]
+        verbose_name = "producto con versiones"
+        verbose_name_plural = "productos con versiones"
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def lista_vinetas(self):
+        return [linea.strip() for linea in self.vinetas.splitlines() if linea.strip()]
+
+
+class FotoGrupo(models.Model):
+    grupo = models.ForeignKey(GrupoVersiones, on_delete=models.CASCADE, related_name="fotos")
+    imagen = models.ImageField(upload_to="productos/")
+    orden = models.PositiveSmallIntegerField(default=0, help_text="La primera es la principal.")
+
+    class Meta:
+        ordering = ["orden", "id"]
+        verbose_name = "foto"
+        verbose_name_plural = "fotos"
+
+    def __str__(self):
+        return f"Foto de {self.grupo}"
+
+
 class ProductoQuerySet(models.QuerySet):
     def activos(self):
         return self.filter(estado=Producto.Estado.ACTIVO)
@@ -126,6 +182,28 @@ class Producto(models.Model):
         help_text="Desmarcalo cuando no haya: el producto sale del catálogo o aparece como SIN STOCK.",
     )
     etiquetas = models.ManyToManyField(Etiqueta, blank=True)
+    grupo = models.ForeignKey(
+        GrupoVersiones,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="versiones",
+        verbose_name="versión de",
+        help_text="Si es una versión de otro producto, en el catálogo salen juntos en una ficha.",
+    )
+    version = models.CharField(
+        "versión",
+        max_length=80,
+        blank=True,
+        help_text='Lo que distingue a esta versión en la ficha, por ejemplo "Francesas" o "Para ruta".',
+    )
+    tamano_ficha = models.CharField(
+        "tamaño de la ficha",
+        max_length=10,
+        choices=TamanoFicha,
+        default=TamanoFicha.AUTOMATICO,
+        help_text="Automático: ancha si tiene 3 fotos o más. Si es una versión, manda el del grupo.",
+    )
     revisar = models.BooleanField(
         default=False, help_text="Marcado para revisión (por ejemplo, duplicado al importar)."
     )

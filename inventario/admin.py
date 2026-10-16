@@ -4,7 +4,9 @@ from django.utils.html import format_html, format_html_join
 from .models import (
     Atributo,
     Etiqueta,
+    FotoGrupo,
     FotoProducto,
+    GrupoVersiones,
     Marca,
     Producto,
     Sistema,
@@ -96,6 +98,46 @@ class ValorAtributoInline(admin.TabularInline):
         return max(obj.tipo_pieza.atributos.count() - obj.valores.count(), 0)
 
 
+class FotoGrupoInline(FotoInline):
+    model = FotoGrupo
+
+
+class VersionInline(admin.TabularInline):
+    """Las versiones del grupo. Para sumar una, en el producto se elige "versión de"."""
+
+    model = Producto
+    fk_name = "grupo"
+    fields = ["version", "codigo", "nombre", "precio", "en_stock", "estado"]
+    extra = 0
+    show_change_link = True
+    verbose_name = "versión"
+    verbose_name_plural = "versiones (para sumar una, en el producto elegí “versión de”)"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(GrupoVersiones)
+class GrupoVersionesAdmin(admin.ModelAdmin):
+    list_display = ["foto", "nombre", "cantidad_versiones", "tamano_ficha"]
+    list_display_links = ["foto", "nombre"]
+    search_fields = ["nombre", "versiones__codigo"]
+    fields = ["nombre", "vinetas", "tamano_ficha"]
+    inlines = [FotoGrupoInline, VersionInline]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("fotos", "versiones")
+
+    @admin.display(description="")
+    def foto(self, obj):
+        fotos = list(obj.fotos.all())
+        return _miniatura(fotos[0].imagen if fotos else None, 40)
+
+    @admin.display(description="versiones")
+    def cantidad_versiones(self, obj):
+        return len(obj.versiones.all())
+
+
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
     list_display = [
@@ -120,23 +162,25 @@ class ProductoAdmin(admin.ModelAdmin):
         "tipo_pieza",
         "marca",
         "etiquetas",
+        ("grupo", admin.EmptyFieldListFilter),
     ]
-    search_fields = ["codigo", "nombre", "vinetas"]
-    autocomplete_fields = ["tipo_pieza", "marca"]
+    search_fields = ["codigo", "nombre", "vinetas", "grupo__nombre"]
+    autocomplete_fields = ["tipo_pieza", "marca", "grupo"]
     filter_horizontal = ["etiquetas"]
-    list_select_related = ["tipo_pieza__sistema", "marca"]
+    list_select_related = ["tipo_pieza__sistema", "marca", "grupo"]
     list_per_page = 50
     inlines = [FotoInline, ValorAtributoInline]
     fieldsets = [
         (None, {"fields": ["codigo", "nombre", "marca", "tipo_pieza", "vinetas", "precio"]}),
         ("Stock y estado", {"fields": ["en_stock", "estado", "fecha_alta"]}),
         ("Organización", {"fields": ["etiquetas"]}),
+        ("Ficha en el catálogo", {"fields": ["grupo", "version", "tamano_ficha"]}),
         ("Revisión", {"fields": ["revisar", "nota_revision"], "classes": ["collapse"]}),
     ]
     actions = ["marcar_sin_stock", "marcar_en_stock", "discontinuar", "reactivar", "marcar_revisado"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related("fotos")
+        return super().get_queryset(request).prefetch_related("fotos", "grupo__fotos")
 
     def get_form(self, request, obj=None, **kwargs):
         request._producto_en_edicion = obj
@@ -145,6 +189,8 @@ class ProductoAdmin(admin.ModelAdmin):
     @admin.display(description="")
     def foto(self, obj):
         fotos = list(obj.fotos.all())
+        if not fotos and obj.grupo:  # una versión muestra la foto de su ficha
+            fotos = list(obj.grupo.fotos.all())
         return _miniatura(fotos[0].imagen if fotos else None, 40)
 
     @admin.display(description="marca", ordering="marca__nombre")

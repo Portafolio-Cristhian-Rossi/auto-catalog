@@ -20,7 +20,7 @@ from django.core.files import File
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from inventario.models import FotoProducto, Marca, Producto, TipoPieza
+from inventario.models import FotoGrupo, FotoProducto, GrupoVersiones, Marca, Producto, TipoPieza
 from respaldos import respaldo
 
 CSV_POR_DEFECTO = settings.DATA_DIR / "migracion" / "productos.csv"
@@ -42,6 +42,12 @@ class Command(BaseCommand):
             "--probar",
             action="store_true",
             help="Valida todo y muestra qué haría, sin guardar nada.",
+        )
+        parser.add_argument(
+            "--reemplazar-fotos",
+            action="store_true",
+            help="Reemplaza las fotos de los productos por las del CSV (si no, solo se "
+            "agregan a los que no tienen ninguna).",
         )
 
     def handle(self, *args, **opciones):
@@ -89,7 +95,11 @@ class Command(BaseCommand):
             self.stdout.write(f"Backup previo: {backup.ruta}")
 
         with transaction.atomic():
-            resumen = guardar(datos, guardar_fotos=not opciones["probar"])
+            resumen = guardar(
+                datos,
+                guardar_fotos=not opciones["probar"],
+                reemplazar_fotos=opciones["reemplazar_fotos"],
+            )
             logos = cargar_logos(ruta.parent / "marcas", guardar=not opciones["probar"])
             if opciones["probar"]:
                 transaction.set_rollback(True)
@@ -99,7 +109,7 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 f"{prefijo}{resumen['creados']} creados, {resumen['actualizados']} actualizados, "
                 f"{resumen['fotos']} fotos agregadas, {resumen['revisar']} para revisar, "
-                f"{resumen['sin_stock']} sin stock."
+                f"{resumen['sin_stock']} sin stock, {resumen['grupos']} productos con versiones."
             )
         )
         if logos:
@@ -175,9 +185,9 @@ def interpretar(fila, tipos, carpeta_csv):
         except ValueError:
             raise ErrorDeFila(f'fecha inválida "{fila["fecha_alta"]}" (formato AAAA-MM-DD)')
 
-    foto = None
-    if fila.get("foto"):
-        foto = carpeta_csv / fila["foto"]
+    # Varias fotos separadas por "|", la primera es la principal.
+    fotos = [carpeta_csv / f.strip() for f in fila.get("foto", "").split("|") if f.strip()]
+    for foto in fotos:
         if not foto.exists():
             raise ErrorDeFila(f"no se encuentra la foto {foto}")
 
@@ -192,7 +202,12 @@ def interpretar(fila, tipos, carpeta_csv):
         "en_stock": si_no(fila.get("en_stock", ""), por_defecto=True, campo="en_stock"),
         "revisar": si_no(fila.get("revisar", ""), por_defecto=False, campo="revisar"),
         "nota_revision": fila.get("nota_revision", ""),
-        "foto": foto,
+        "fotos": fotos,
+        "grupo": fila.get("grupo", ""),
+        "version": fila.get("version", ""),
+        "grupo_vinetas": "\n".join(
+            v.strip() for v in fila.get("grupo_vinetas", "").split("|") if v.strip()
+        ),
     }
 
 
@@ -207,9 +222,10 @@ def si_no(valor, por_defecto, campo):
     raise ErrorDeFila(f'{campo} debe ser "si" o "no", no "{valor}"')
 
 
-def guardar(datos, guardar_fotos):
-    resumen = {"creados": 0, "actualizados": 0, "fotos": 0, "revisar": 0, "sin_stock": 0}
+def guardar(datos, guardar_fotos, reemplazar_fotos=False):
+    resumen = {"creados": 0, "actualizados": 0, "fotos": 0, "revisar": 0, "sin_stock": 0, "grupos": 0}
     marcas = {m.nombre.lower(): m for m in Marca.objects.all()}
+    grupos = {}  # nombre → GrupoVersiones, de esta corrida
 
     for d in datos:
         marca = None
@@ -230,18 +246,60 @@ def guardar(datos, guardar_fotos):
         }
         if d["fecha_alta"]:
             valores["fecha_alta"] = d["fecha_alta"]
+
+        grupo, grupo_nuevo_en_corrida = None, False
+        if d["grupo"]:
+            grupo = grupos.get(d["grupo"])
+            if grupo is None:
+                grupo, _ = GrupoVersiones.objects.get_or_create(nombre=d["grupo"])
+                grupo.vinetas = d["grupo_vinetas"]
+                grupo.save()
+                grupos[d["grupo"]] = grupo
+                grupo_nuevo_en_corrida = True
+                resumen["grupos"] += 1
+        valores["grupo"] = grupo
+        valores["version"] = d["version"] if grupo else ""
+
         producto, creado = Producto.objects.update_or_create(codigo=d["codigo"], defaults=valores)
         resumen["creados" if creado else "actualizados"] += 1
         resumen["revisar"] += d["revisar"]
         resumen["sin_stock"] += not d["en_stock"]
 
-        # La foto solo se agrega si el producto no tiene ninguna: así una segunda
+        # Las fotos de una versión son las de su ficha: van al grupo (una sola vez).
+        # Sin --reemplazar-fotos solo se agregan donde no hay ninguna: así una segunda
         # corrida no duplica fotos ni pisa las que el dueño haya cambiado en el panel.
-        if d["foto"] and not producto.fotos.exists():
-            resumen["fotos"] += 1
-            if guardar_fotos:
-                with open(d["foto"], "rb") as f:
-                    FotoProducto.objects.create(
-                        producto=producto, imagen=File(f, name=d["foto"].name)
-                    )
+        if grupo:
+            if reemplazar_fotos and guardar_fotos:
+                borrar_fotos(producto.fotos.all())
+            if grupo_nuevo_en_corrida:
+                resumen["fotos"] += poner_fotos(
+                    grupo, FotoGrupo, "grupo", d["fotos"], guardar_fotos, reemplazar_fotos
+                )
+        else:
+            resumen["fotos"] += poner_fotos(
+                producto, FotoProducto, "producto", d["fotos"], guardar_fotos, reemplazar_fotos
+            )
     return resumen
+
+
+def poner_fotos(duenio, modelo, campo, fotos, guardar_fotos, reemplazar):
+    """Agrega las fotos a un producto o grupo. Devuelve cuántas agregó (o agregaría)."""
+    if not fotos:
+        return 0
+    if duenio.fotos.exists():
+        if not reemplazar:
+            return 0
+        if guardar_fotos:
+            borrar_fotos(duenio.fotos.all())
+    if guardar_fotos:
+        for orden, ruta in enumerate(fotos):
+            with open(ruta, "rb") as f:
+                modelo.objects.create(**{campo: duenio}, orden=orden, imagen=File(f, name=ruta.name))
+    return len(fotos)
+
+
+def borrar_fotos(fotos):
+    """Borra las fotos y sus archivos (si no, quedan huérfanos en data/media)."""
+    for foto in list(fotos):
+        foto.imagen.storage.delete(foto.imagen.name)
+        foto.delete()

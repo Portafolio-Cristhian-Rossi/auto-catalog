@@ -21,7 +21,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from PIL import Image, ImageChops
 
-from inventario.models import Producto
+from inventario.models import Producto, TamanoFicha
 from respaldos import respaldo
 
 from . import bosquejo
@@ -29,7 +29,13 @@ from .models import CatalogoGenerado, DisenoCatalogo, ItemCatalogo
 
 logger = logging.getLogger(__name__)
 
-PRODUCTOS_POR_PAGINA = 6
+# Cada página tiene 3 filas de 2 módulos; una ficha ancha ocupa la fila entera.
+FILAS_POR_PAGINA = 3
+# Fotos que se muestran como máximo en una ficha (la ancha las pone todas en fila).
+MAXIMO_FOTOS_FICHA = 4
+# En "automático", desde cuántas fotos o versiones la ficha pasa a ser ancha.
+FOTOS_PARA_ANCHA = 3
+VERSIONES_PARA_ANCHA = 4
 # Las fotos originales pesan mucho: para el PDF se usa una copia en JPEG de este lado.
 LADO_FOTO_PDF = 700
 CARPETA_FOTOS_PDF = "cache_pdf"
@@ -45,9 +51,45 @@ class ErrorDeGeneracion(Exception):
 
 @dataclass
 class Ficha:
-    producto: Producto
-    foto: str  # URI file:// de la foto, o "" si no tiene
+    """Lo que ocupa un lugar en la página: un producto suelto o un grupo con sus versiones."""
+
+    productos: list  # el producto, o las versiones del grupo que entran en este catálogo
+    fotos: list = field(default_factory=list)  # URIs file://
     logo_marca: str = ""  # URI file:// del logo de la marca, o "" si no tiene
+    grupo: object = None  # GrupoVersiones, si es una ficha con versiones
+    ancha: bool = False
+
+    @property
+    def producto(self):
+        return self.productos[0]
+
+    @property
+    def foto(self):
+        return self.fotos[0] if self.fotos else ""
+
+    @property
+    def nombre(self):
+        return self.grupo.nombre if self.grupo else self.producto.nombre
+
+    @property
+    def vinetas(self):
+        if self.grupo:
+            return self.grupo.lista_vinetas
+        return self.producto.lista_vinetas
+
+    @property
+    def rotulo_tipo(self):
+        """El tipo de pieza; si las versiones son de tipos distintos, el sistema."""
+        tipos = {p.tipo_pieza for p in self.productos}
+        return self.producto.tipo_pieza.nombre if len(tipos) == 1 else self.producto.tipo_pieza.sistema.nombre
+
+    @property
+    def es_nuevo(self):
+        return any(p.es_nuevo for p in self.productos)
+
+    @property
+    def sin_stock(self):
+        return not any(p.en_stock for p in self.productos)
 
 
 @dataclass
@@ -84,7 +126,8 @@ def productos_para(catalogo):
     productos = (
         Producto.objects.activos()
         .select_related("tipo_pieza__sistema", "marca")
-        .prefetch_related("fotos")
+        .select_related("grupo")
+        .prefetch_related("fotos", "grupo__fotos")
         .order_by("tipo_pieza__sistema__orden", "tipo_pieza__orden", "nombre")
     )
     if catalogo.tipo == CatalogoGenerado.Tipo.NOVEDADES:
@@ -94,18 +137,24 @@ def productos_para(catalogo):
     return list(productos)
 
 
-def foto_para_pdf(producto):
-    """Copia liviana de la foto principal (JPEG sobre fondo blanco), con caché."""
-    fotos = list(producto.fotos.all())  # usa el prefetch; .first() haría otra consulta
-    if not fotos:
-        return ""
-    origen = Path(fotos[0].imagen.path)
+def fotos_de(objeto, prefijo):
+    """Las fotos (hasta MAXIMO_FOTOS_FICHA) de un producto o de un grupo, listas para el PDF."""
+    fotos = list(objeto.fotos.all())[:MAXIMO_FOTOS_FICHA]  # usa el prefetch
+    return [u for u in (foto_para_pdf(f, f"{prefijo}{f.pk}") for f in fotos) if u]
+
+
+def foto_para_pdf(foto, clave):
+    """Copia liviana de una foto (JPEG sobre fondo blanco), con caché.
+
+    clave distingue fotos de productos y de grupos, que tienen ids independientes.
+    """
+    origen = Path(foto.imagen.path)
     if not origen.exists():
         return ""
     carpeta = Path(settings.MEDIA_ROOT) / CARPETA_FOTOS_PDF
     carpeta.mkdir(parents=True, exist_ok=True)
     # El nombre incluye la fecha de modificación: si cambian la foto, se regenera.
-    destino = carpeta / f"{fotos[0].pk}_{int(origen.stat().st_mtime)}_v{VERSION_FOTOS_PDF}.jpg"
+    destino = carpeta / f"{clave}_{int(origen.stat().st_mtime)}_v{VERSION_FOTOS_PDF}.jpg"
     if not destino.exists():
         with Image.open(origen) as im:
             im = im.convert("RGBA")
@@ -203,10 +252,70 @@ def recortar_margen(imagen):
     )
 
 
+def armar_fichas(productos):
+    """Un producto suelto es una ficha; las versiones de un grupo comparten una sola.
+
+    La ficha del grupo va donde caería su primera versión. Las versiones que no entran
+    en el catálogo (por ejemplo, sin stock) ya vienen filtradas: su fila no aparece.
+    """
+    fichas, por_grupo = [], {}
+    for p in productos:
+        if p.grupo_id in por_grupo:
+            por_grupo[p.grupo_id].productos.append(p)
+            continue
+        ficha = Ficha([p], grupo=p.grupo)
+        if p.grupo_id:
+            por_grupo[p.grupo_id] = ficha
+        fichas.append(ficha)
+
+    for f in fichas:
+        if f.grupo:
+            # Fotos del grupo; si no tiene, las de la primera versión que tenga.
+            f.fotos = fotos_de(f.grupo, "g") or next(
+                (fs for fs in (fotos_de(v, "p") for v in f.productos) if fs), []
+            )
+            tamano = f.grupo.tamano_ficha
+        else:
+            f.fotos = fotos_de(f.producto, "p")
+            tamano = f.producto.tamano_ficha
+        f.logo_marca = logo_de(f.producto.marca)
+        f.ancha = tamano == TamanoFicha.ANCHA or (
+            tamano == TamanoFicha.AUTOMATICO
+            and (len(f.fotos) >= FOTOS_PARA_ANCHA or len(f.productos) >= VERSIONES_PARA_ANCHA)
+        )
+    return fichas
+
+
+def acomodar_en_filas(fichas):
+    """Filas de dos fichas normales o de una ancha, respetando el orden lo más posible.
+
+    Si llega una ancha cuando hay una normal sola esperando compañera, la ancha espera a
+    que se complete esa fila: así no quedan huecos en el medio de la página.
+    """
+    filas, sola, anchas_en_espera = [], None, []
+    for f in fichas:
+        if f.ancha:
+            if sola is None:
+                filas.append([f])
+            else:
+                anchas_en_espera.append(f)
+        elif sola is None:
+            sola = f
+        else:
+            filas.append([sola, f])
+            sola = None
+            filas += [[a] for a in anchas_en_espera]
+            anchas_en_espera = []
+    if sola is not None:
+        filas.append([sola])
+    filas += [[a] for a in anchas_en_espera]
+    return filas
+
+
 def armar_paginas(catalogo, productos, aperturas=None):
     """Reparte los productos en páginas. aperturas: {id de sistema: URI de su imagen}."""
     aperturas = aperturas or {}
-    fichas = [Ficha(p, foto_para_pdf(p), logo_de(p.marca)) for p in productos]
+    fichas = armar_fichas(productos)
     completo = catalogo.tipo == CatalogoGenerado.Tipo.COMPLETO
 
     paginas = [Pagina("portada", 1)]
@@ -227,9 +336,15 @@ def armar_paginas(catalogo, productos, aperturas=None):
 
 
 def paginas_de_fichas(fichas, primera, seccion):
+    filas = acomodar_en_filas(fichas)
     return [
-        Pagina("productos", primera + i, seccion, fichas[desde : desde + PRODUCTOS_POR_PAGINA])
-        for i, desde in enumerate(range(0, len(fichas), PRODUCTOS_POR_PAGINA))
+        Pagina(
+            "productos",
+            primera + i,
+            seccion,
+            [f for fila in filas[desde : desde + FILAS_POR_PAGINA] for f in fila],
+        )
+        for i, desde in enumerate(range(0, len(filas), FILAS_POR_PAGINA))
     ]
 
 
@@ -320,15 +435,16 @@ def generar(catalogo):
             ItemCatalogo.objects.bulk_create(
                 ItemCatalogo(
                     catalogo=catalogo,
-                    producto=ficha.producto,
-                    codigo=ficha.producto.codigo,
-                    nombre=ficha.producto.nombre,
-                    precio=ficha.producto.precio,
-                    en_stock=ficha.producto.en_stock,
+                    producto=producto,
+                    codigo=producto.codigo,
+                    nombre=producto.nombre,
+                    precio=producto.precio,
+                    en_stock=producto.en_stock,
                     pagina=pagina.numero,
                 )
                 for pagina in paginas
                 for ficha in pagina.fichas
+                for producto in ficha.productos
             )
     return catalogo
 
