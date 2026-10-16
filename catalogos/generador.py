@@ -348,6 +348,40 @@ def paginas_de_fichas(fichas, primera, seccion):
     ]
 
 
+def links_a_paginas(ruta):
+    """Reescribe los links internos para que apunten directo a la página.
+
+    Chrome/Edge los imprime como "destinos con nombre" (el link dice "ir a seccion-3" y
+    el lector busca ese nombre en una tabla aparte). Los lectores de la compu los
+    entienden, pero muchos del celular (el visor de Android, Google Drive, la vista
+    previa de WhatsApp) no: el link no hace nada. Un destino explícito ("ir a la
+    página 3, arriba de todo") lo entiende cualquier lector.
+    Devuelve cuántos links reescribió.
+    """
+    ruta = Path(ruta)
+    cambiados = 0
+    with pymupdf.open(ruta) as doc:
+        for pagina in doc:
+            for link in pagina.get_links():
+                if link["kind"] != pymupdf.LINK_NAMED or link.get("page", -1) < 0:
+                    continue
+                pagina.delete_link(link)
+                pagina.insert_link({
+                    "kind": pymupdf.LINK_GOTO,
+                    "from": link["from"],
+                    "page": link["page"],
+                    "to": pymupdf.Point(0, 0),  # arriba de todo de la página destino
+                    "zoom": 0,  # 0 = sin cambiar el zoom que tenga el lector
+                })
+                cambiados += 1
+        if cambiados:
+            temporal = ruta.with_suffix(".links.pdf")
+            doc.save(temporal, garbage=3, deflate=True)
+    if cambiados:
+        temporal.replace(ruta)
+    return cambiados
+
+
 def imprimir_pdf(html, destino):
     from playwright.sync_api import Error as ErrorPlaywright
     from playwright.sync_api import sync_playwright
@@ -419,6 +453,7 @@ def generar(catalogo):
     with tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "catalogo.pdf"
         imprimir_pdf(html, pdf)
+        links_a_paginas(pdf)
         with pymupdf.open(pdf) as doc:
             impresas = doc.page_count
         if impresas != len(paginas):
