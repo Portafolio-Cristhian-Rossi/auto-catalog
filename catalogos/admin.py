@@ -10,7 +10,7 @@ from django.utils.safestring import mark_safe
 
 from inventario.models import Sistema
 
-from . import alertas
+from . import alertas, editor_bosquejo
 from .generador import ErrorDeGeneracion, generar
 from .models import AperturaSeccion, CatalogoGenerado, DisenoCatalogo, Imagen, ItemCatalogo
 from .widgets import SelectorDeImagen
@@ -88,8 +88,26 @@ class AperturaSeccionInline(admin.TabularInline):
 class DisenoCatalogoAdmin(admin.ModelAdmin):
     """Una sola pantalla: logo, portada por defecto e imagen de cada sección."""
 
-    fields = ["logo", "logo_en_uso", "portada", "textos_sobre_imagenes"]
-    readonly_fields = ["logo_en_uso"]
+    fields = ["logo", "logo_en_uso", "portada", "textos_sobre_imagenes", "bosquejo_del_indice"]
+    readonly_fields = ["logo_en_uso", "bosquejo_del_indice"]
+
+    def get_urls(self):
+        return [
+            path(
+                "bosquejo/",
+                self.admin_site.admin_view(lambda request: editor_bosquejo.editar(self, request)),
+                name="catalogos_bosquejo",
+            ),
+        ] + super().get_urls()
+
+    @admin.display(description="bosquejo del índice")
+    def bosquejo_del_indice(self, obj):
+        estado = "se muestra" if obj.indice_con_bosquejo else "no se muestra"
+        return format_html(
+            '<a class="button" href="{}">Editar el bosquejo de la bici</a>'
+            '<br><span style="color:var(--body-quiet-color)">La bici con las secciones del índice ({}).</span>',
+            reverse("admin:catalogos_bosquejo"), estado,
+        )
     inlines = [AperturaSeccionInline]
 
     def has_add_permission(self, request):

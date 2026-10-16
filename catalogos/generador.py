@@ -24,6 +24,7 @@ from PIL import Image, ImageChops
 from inventario.models import Producto
 from respaldos import respaldo
 
+from . import bosquejo
 from .models import CatalogoGenerado, DisenoCatalogo, ItemCatalogo
 
 logger = logging.getLogger(__name__)
@@ -296,6 +297,7 @@ def generar(catalogo):
             "logo": logo_principal(diseno),
             "imagen_portada": imagen_de_pagina(catalogo.portada),
             "textos_sobre_imagenes": diseno.textos_sobre_imagenes,
+            "bosquejo": bosquejo.para_pdf(diseno, secciones, imagen_de_pagina) if secciones else None,
         },
     )
 

@@ -379,7 +379,32 @@ a { color: inherit; text-decoration: none; }
 }
 .con-imagen .pie-flotante a { color: var(--rojo); font-weight: 700; }
 .con-imagen .pie-flotante .numero { font-weight: 800; }
+
+/* Índice con el bosquejo de la bici: arriba la bici, abajo la lista compacta */
+.indice-bosquejo h2 { top: 30mm; }
+.indice-bosquejo .bosquejo { position: absolute; top: 46mm; }
+.indice-bosquejo .lista-compacta {
+  position: absolute;
+  left: 16mm; right: 16mm;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 10mm;
+}
+.indice-bosquejo .lista-compacta a {
+  display: flex;
+  align-items: baseline;
+  gap: 3mm;
+  padding: 1.6mm 0;
+  border-bottom: 0.3mm solid var(--linea);
+  font-size: 10pt;
+}
+.indice-bosquejo .lista-compacta .num { font-size: 12pt; font-weight: 900; color: var(--rojo); width: 6mm; }
+.indice-bosquejo .lista-compacta .nombre { font-size: 10.5pt; font-weight: 800; text-transform: uppercase; }
+.indice-bosquejo .lista-compacta .relleno { flex: 1; border-bottom: 0.4mm dotted #b9b9b9; transform: translateY(-1mm); }
+.indice-bosquejo .lista-compacta .pag { font-weight: 800; }
 </style>
+{% include "catalogos/_bosquejo_css.html" %}
 </head>
 <body>
 {% for pagina in paginas %}
@@ -421,6 +446,30 @@ a { color: inherit; text-decoration: none; }
     <span><b>{{ total_productos }}</b> productos{% if con_indice %} · <b>{{ secciones|length }}</b> secciones{% endif %}</span>
     <span>Precios en US$ con IVA incluido · actualizado al <b>{{ fecha|date:"d/m/Y" }}</b></span>
   </div>
+</section>
+
+{% elif pagina.tipo == "indice" and bosquejo %}
+<section class="pagina indice indice-bosquejo" id="indice">
+  <div class="encabezado">
+    {% include "catalogos/_logo.html" %}
+    <div class="donde">{{ titulo }}</div>
+  </div>
+  <h2>Índice</h2>
+  <div class="bosquejo" style="left:{{ bosquejo.izquierda }}mm;width:{{ bosquejo.ancho }}mm;height:{{ bosquejo.alto }}mm">
+    {% include "catalogos/_bosquejo.html" %}
+  </div>
+  <ol class="lista-compacta" style="top:{{ bosquejo.arriba_lista }}mm">
+    {% for seccion in secciones %}
+    <li><a href="#seccion-{{ seccion.numero }}">
+      <span class="num">{{ seccion.numero }}</span>
+      <span class="nombre">{{ seccion.sistema.nombre }}</span>
+      <span class="relleno"></span>
+      <span class="pag">{{ seccion.pagina }}</span>
+    </a></li>
+    {% endfor %}
+  </ol>
+  <p class="ayuda">Tocá una parte de la bici o una sección para ir directo a ella. En cada página, "Índice" vuelve acá.</p>
+  <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span><span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% elif pagina.tipo == "indice" %}

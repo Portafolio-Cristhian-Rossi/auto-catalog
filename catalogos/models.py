@@ -13,6 +13,11 @@ from inventario.models import Producto, Sistema
 # cuando no se subió un logo.
 LOGOTIPO_EXTRAIDO = Path("identidad") / "logotipo_local.svg"
 
+# Dibujo de la bici para el índice cuando no se eligió otra imagen (es nuestro: se versiona).
+BOSQUEJO_ESTANDAR = Path(__file__).parent / "static" / "catalogos" / "bosquejo_bici.svg"
+BOSQUEJO_ESTANDAR_URL = "catalogos/bosquejo_bici.svg"  # para {% static %}
+BOSQUEJO_ESTANDAR_PROPORCION = 1000 / 760  # ancho / alto del viewBox
+
 
 class Imagen(models.Model):
     """Biblioteca de imágenes para portadas y aperturas de sección: se suben de antemano
@@ -55,6 +60,20 @@ class DisenoCatalogo(models.Model):
         verbose_name="portada por defecto",
         help_text="La que viene elegida al generar un catálogo. Sin imagen, la portada se arma con fotos de productos.",
     )
+    indice_con_bosquejo = models.BooleanField(
+        "índice con el bosquejo de la bici",
+        default=True,
+        help_text="El índice muestra la bici con una etiqueta por sección que lleva a su capítulo.",
+    )
+    imagen_indice = models.ForeignKey(
+        Imagen,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="imagen del bosquejo",
+        help_text="Sin imagen, se usa el dibujo estándar de la bici.",
+    )
     textos_sobre_imagenes = models.BooleanField(
         "escribir el título sobre las imágenes",
         default=True,
@@ -87,6 +106,35 @@ class DisenoCatalogo(models.Model):
             return Path(self.logo.path)
         extraido = Path(settings.MEDIA_ROOT) / LOGOTIPO_EXTRAIDO
         return extraido if extraido.exists() else None
+
+
+class PuntoBosquejo(models.Model):
+    """Dónde va cada sección en el bosquejo de la bici del índice.
+
+    Las posiciones son porcentajes del ancho y del alto de la imagen, así el bosquejo
+    sale igual en el editor y en el PDF. La etiqueta es un link al capítulo; si la
+    sección corresponde a una parte de la bici, una línea une la etiqueta con esa parte.
+    """
+
+    diseno = models.ForeignKey(DisenoCatalogo, on_delete=models.CASCADE, related_name="puntos")
+    sistema = models.OneToOneField(Sistema, on_delete=models.CASCADE, related_name="punto_bosquejo")
+    etiqueta_x = models.FloatField(default=50)
+    etiqueta_y = models.FloatField(default=50)
+    # Sin parte (por ejemplo "Taller"), la etiqueta va sola, sin línea.
+    parte_x = models.FloatField(null=True, blank=True)
+    parte_y = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["sistema__orden"]
+        verbose_name = "punto del bosquejo"
+        verbose_name_plural = "puntos del bosquejo"
+
+    def __str__(self):
+        return str(self.sistema)
+
+    @property
+    def tiene_parte(self):
+        return self.parte_x is not None and self.parte_y is not None
 
 
 class AperturaSeccion(models.Model):

@@ -1,0 +1,18 @@
+{# Las líneas van primero para quedar debajo de las etiquetas. #}
+<img class="fondo" src="{{ bosquejo.imagen }}" alt="">
+<svg class="lineas" viewBox="0 0 100 100" preserveAspectRatio="none">
+  {% for e in bosquejo.etiquetas %}
+  <line data-linea="{{ e.sistema_id }}"{% if not e.tiene_parte or not e.visible %} hidden{% endif %}
+        x1="{{ e.px|default:e.ex }}" y1="{{ e.py|default:e.ey }}" x2="{{ e.ex }}" y2="{{ e.ey }}"/>
+  {% endfor %}
+</svg>
+{% for e in bosquejo.etiquetas %}
+<span class="parte" data-parte="{{ e.sistema_id }}"{% if not e.tiene_parte or not e.visible %} hidden{% endif %}
+      style="left:{{ e.px|default:e.ex }}%;top:{{ e.py|default:e.ey }}%"></span>
+<a class="etiqueta" href="{{ e.enlace }}" data-etiqueta="{{ e.sistema_id }}"{% if not e.visible %} hidden{% endif %}
+   style="left:{{ e.ex }}%;top:{{ e.ey }}%">
+  {% if e.foto %}<img src="{{ e.foto }}" alt="">{% endif %}
+  <span class="num">{{ e.numero }}</span>
+  <span><span class="nombre">{{ e.nombre }}</span>{% if e.pagina %}<span class="pag">pág. {{ e.pagina }}</span>{% endif %}</span>
+</a>
+{% endfor %}

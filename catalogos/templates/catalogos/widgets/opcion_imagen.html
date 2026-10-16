@@ -1,5 +1,5 @@
 <label class="opcion-imagen"{% if widget.attrs.id %} for="{{ widget.attrs.id }}"{% endif %}>
-  {% if widget.imagen_url %}<img src="{{ widget.imagen_url }}" alt="">{% else %}<span class="sin-imagen">Sin imagen: fotos de productos</span>{% endif %}
+  {% if widget.imagen_url %}<img src="{{ widget.imagen_url }}" alt="">{% else %}<span class="sin-imagen">{{ widget.texto_sin_imagen }}</span>{% endif %}
   <input type="{{ widget.type }}" name="{{ widget.name }}"{% if widget.value != None %} value="{{ widget.value|stringformat:'s' }}"{% endif %}{% include "django/forms/widgets/attrs.html" %}>
   <span>{{ widget.label }}</span>
 </label>
