@@ -39,6 +39,8 @@ MOTIVOS = {
     "antes-de-importar": "antes de importar",
     "antes-de-generar": "antes de generar un catálogo",
     "antes-de-restaurar": "antes de restaurar",
+    # El que viaja con el instalador: lo carga iniciar.bat la primera vez.
+    "datos-iniciales": "datos iniciales",
 }
 
 

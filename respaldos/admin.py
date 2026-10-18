@@ -1,3 +1,7 @@
+import sys
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404, HttpResponseNotAllowed, HttpResponseRedirect
@@ -5,6 +9,16 @@ from django.urls import path, reverse
 
 from . import respaldo
 from .models import ConfiguracionRespaldos
+
+
+def python_de_la_app():
+    """El Python con el que corre la app, relativo a su carpeta: python\\python.exe si se
+    instaló con el instalador, .venv\\Scripts\\python.exe en la PC de desarrollo."""
+    ejecutable = Path(sys.executable)
+    try:
+        return str(ejecutable.relative_to(settings.BASE_DIR))
+    except ValueError:
+        return str(ejecutable)
 
 
 @admin.register(ConfiguracionRespaldos)
@@ -34,6 +48,7 @@ class ConfiguracionRespaldosAdmin(admin.ModelAdmin):
             "backups": respaldo.listar(),
             "carpeta_destino": configuracion.carpeta_destino,
             "usa_carpeta_por_defecto": configuracion.usa_carpeta_por_defecto,
+            "python_de_la_app": python_de_la_app(),
             "show_save_and_continue": False,
             "show_save_and_add_another": False,
         }

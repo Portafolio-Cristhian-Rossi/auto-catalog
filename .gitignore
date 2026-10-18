@@ -10,3 +10,8 @@ backups/
 
 # Catálogos generados
 salida/
+
+# Instalador: lo que se arma y lo que se le entrega al cliente
+instalador/armado/
+instalador/cache/
+entrega/
