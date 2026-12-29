@@ -1,37 +1,37 @@
-"""Arma lo que se le entrega al cliente, en la carpeta entrega/:
+"""Arma el instalador de Windows, en la carpeta entrega/.
 
-- Instalar AutoCatalog.exe: la aplicación con su propio Python, sin nada que bajar.
-- backup_..._datos-iniciales.zip: los productos, fotos y el último catálogo de cada tipo,
-  sin usuarios. El instalador lo trae adentro y iniciar.bat lo carga la primera vez.
-- Manual de usuario.pdf: hay que dejarlo ahí antes de armar (se exporta del documento).
+    .venv\\Scripts\\python instalador\\armar.py           AutoCatalog-Setup-<versión>.exe
+    .venv\\Scripts\\python instalador\\armar.py --datos   backup_..._datos-iniciales.zip
 
-Uso, desde la carpeta del proyecto:
+El instalador sale vacío: trae la aplicación con su propio Python y ningún dato. Es el
+mismo que publica GitHub en cada versión.
 
-    .venv\\Scripts\\python instalador\\armar.py
+Con --datos se arma aparte un .zip con los productos, fotos y el último catálogo de cada
+tipo de esta PC, para cargar en otra desde la pantalla de bienvenida.
 
 Necesita Inno Setup 6 (winget install JRSoftware.InnoSetup) e internet la primera vez,
 para bajar el Python embebible de python.org.
 """
 
+import argparse
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import urllib.request
 import zipfile
-from datetime import date
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 RAIZ = Path(__file__).resolve().parent.parent
 INSTALADOR = RAIZ / "instalador"
 ARMADO = INSTALADOR / "armado"
 CACHE = INSTALADOR / "cache"
 ENTREGA = RAIZ / "entrega"
-MANUAL = ENTREGA / "Manual de usuario.pdf"
 
 # Tiene que ser la misma versión que el .venv, para que los paquetes compilados sirvan.
 VERSION_PYTHON = platform.python_version()
@@ -40,12 +40,18 @@ URL_PYTHON = (
     f"python-{VERSION_PYTHON}-embed-amd64.zip"
 )
 
-# Qué del repositorio no viaja al cliente.
-NO_SE_ENTREGA = ("instalador/", "scripts/", ".git")
+# Qué del repositorio no va en el instalador.
+NO_VIAJA = re.compile(r"^(instalador|docs|\.github|\.git\w*)(/|$)|(^|/)tests/")
+# Lo que nunca puede aparecer en un instalador público (rutas relativas a la app).
+PROHIBIDO = re.compile(
+    r"^(data|backups|local|samples|entrega)/|\.sqlite3$|(^|/)secret_key\.txt$|\.zip$|\.pdf$|\.csv$"
+)
+# PyMuPDF declara paquetes para leer documentos con IA (más de 100 MB) que acá no se usan.
+SIN_DEPENDENCIAS = ("pymupdf",)
 
 # Se corre con `manage.py shell` sobre una copia de data/: deja el último catálogo de
-# cada tipo (y borra los PDF sueltos de catálogos que ya no están), borra los usuarios
-# (el dueño elige el suyo al abrir) y hace el backup.
+# cada tipo (y borra los PDF sueltos de catálogos que ya no están), borra los usuarios y
+# hace el backup.
 LIMPIAR_Y_RESPALDAR = """
 from pathlib import Path
 
@@ -90,15 +96,34 @@ def bajar_python():
     return zip_python
 
 
+def viaja(relativo):
+    return bool(relativo) and not NO_VIAJA.search(relativo)
+
+
+def revisar_contenido(app):
+    """Los archivos que no deberían estar en un instalador público."""
+    rutas = (a.relative_to(app).as_posix() for a in app.rglob("*") if a.is_file())
+    # Los paquetes de Python traen sus propios .zip y .csv.
+    return sorted(
+        r for r in rutas
+        if PROHIBIDO.search(r) and not (r.startswith("python/") and r.endswith((".zip", ".csv", ".pdf")))
+    )
+
+
+def separar_requisitos(texto):
+    lineas = [r.strip() for r in texto.splitlines() if r.strip() and not r.startswith("#")]
+    sueltos = [r for r in lineas if r.lower().startswith(SIN_DEPENDENCIAS)]
+    return [r for r in lineas if r not in sueltos], sueltos
+
+
 def copiar_aplicacion(app):
     # Lo versionado y lo nuevo todavía sin commitear; nada de lo que ignora .gitignore.
     archivos = subprocess.run(
         ["git", "-C", RAIZ, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         check=True, capture_output=True, text=True, encoding="utf-8",
     ).stdout.split("\0")
-    archivos = [a for a in archivos if a and (RAIZ / a).is_file()]
     for relativo in archivos:
-        if relativo.startswith(NO_SE_ENTREGA):
+        if not viaja(relativo) or not (RAIZ / relativo).is_file():
             continue
         origen, destino = RAIZ / relativo, app / relativo
         destino.parent.mkdir(parents=True, exist_ok=True)
@@ -119,20 +144,26 @@ def preparar_python(app, zip_python):
     pth = next(carpeta.glob("python*._pth"))
     zip_stdlib = next(carpeta.glob("python*.zip")).name
     pth.write_text(f"{zip_stdlib}\n.\nLib\\site-packages\n..\nimport site\n", encoding="utf-8")
-    correr(
-        sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-        "--no-warn-script-location", "--only-binary=:all:", "--no-compile",
-        "--target", carpeta / "Lib" / "site-packages",
-        "-r", RAIZ / "requirements.txt",
-    )
+    normales, sueltos = separar_requisitos((RAIZ / "requirements.txt").read_text(encoding="utf-8"))
+    for extra, paquetes in (([], normales), (["--no-deps"], sueltos)):
+        correr(
+            sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+            "--no-warn-script-location", "--only-binary=:all:", "--no-compile", *extra,
+            "--no-binary=proxy_tools",  # solo se publica como código fuente
+            "--target", carpeta / "Lib" / "site-packages", *paquetes,
+        )
+
+
+NO_SE_COPIA = ("cache_pdf", "migracion", "cargas", "actualizaciones", "registro.log")
 
 
 def armar_backup():
-    """Backup de entrega, hecho sobre una copia de data/ para no tocar la base real."""
+    """El .zip de datos iniciales, hecho sobre una copia de data/ para no tocar la base real."""
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         datos = tmp / "data"
-        shutil.copytree(RAIZ / "data", datos, ignore=shutil.ignore_patterns("cache_pdf"))
+        origen = os.environ.get("AUTOCATALOG_DATA", RAIZ / "data")
+        shutil.copytree(origen, datos, ignore=shutil.ignore_patterns(*NO_SE_COPIA))
         # La clave secreta de la PC de desarrollo no viaja: se genera una nueva.
         (datos / "secret_key.txt").unlink(missing_ok=True)
         entorno = os.environ | {
@@ -152,13 +183,27 @@ def armar_backup():
 
 
 def armar_icono(destino):
-    lado = 256
-    imagen = Image.new("RGBA", (lado, lado), (0, 0, 0, 0))
+    """El mismo dibujo que panel/static/panel/icono.svg."""
+    escala = 16  # se dibuja grande y se achica, para que los bordes salgan suaves
+    imagen = Image.new("RGBA", (64 * escala, 64 * escala), (0, 0, 0, 0))
     dibujo = ImageDraw.Draw(imagen)
-    dibujo.ellipse((8, 8, lado - 8, lado - 8), fill=(214, 40, 40, 255))
-    fuente = ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", 170)
-    dibujo.text((lado / 2, lado / 2 + 6), "M", font=fuente, fill="white", anchor="mm")
-    imagen.save(destino, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)])
+
+    def circulo(x, y, radio, **estilo):
+        dibujo.ellipse([v * escala for v in (x - radio, y - radio, x + radio, y + radio)], **estilo)
+
+    circulo(32, 32, 30, fill="#d62828")
+    for x in (19, 45):
+        circulo(x, 38, 11, outline="white", width=4 * escala)
+    for tramo in (
+        [(19, 38), (27, 24), (40, 24), (45, 38)], [(27, 24), (33, 38), (19, 38)],
+        [(33, 38), (41, 24)], [(40, 24), (38, 19), (43, 19)], [(24, 20), (30, 20)],
+    ):
+        dibujo.line([(x * escala, y * escala) for x, y in tramo], fill="white", width=4 * escala, joint="curve")
+        for x, y in tramo:
+            circulo(x, y, 2, fill="white")
+    imagen.resize((256, 256), Image.LANCZOS).save(
+        destino, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)]
+    )
 
 
 def buscar_iscc():
@@ -174,9 +219,8 @@ def buscar_iscc():
     sys.exit("No encuentro Inno Setup 6. Instalalo con: winget install JRSoftware.InnoSetup")
 
 
-def main():
-    if not MANUAL.exists():
-        sys.exit(f"Falta el manual: exportalo a PDF y guardalo como {MANUAL}")
+def armar_instalador():
+    version = (RAIZ / "VERSION").read_text(encoding="utf-8").strip()
     iscc = buscar_iscc()
 
     paso("Preparando la carpeta de armado")
@@ -185,27 +229,37 @@ def main():
     app = ARMADO / "app"
     app.mkdir(parents=True)
     copiar_aplicacion(app)
-    shutil.copy2(MANUAL, app / MANUAL.name)
-    armar_icono(app / "inventario.ico")
+    armar_icono(app / "autocatalog.ico")
 
     paso(f"Python {VERSION_PYTHON} embebible y paquetes")
     preparar_python(app, bajar_python())
 
-    paso("Backup con los datos de entrega")
-    backup = armar_backup()
-    shutil.copy2(backup, app / "datos-iniciales.zip")
-    print(backup)
+    if sobra := revisar_contenido(app):
+        sys.exit("Esto no puede ir en el instalador:\n  " + "\n  ".join(sobra))
+
+    paso("Probando la app con su propio Python")
+    with tempfile.TemporaryDirectory() as tmp:
+        entorno = os.environ | {
+            "AUTOCATALOG_DATA": str(Path(tmp) / "data"),
+            "AUTOCATALOG_BACKUPS": str(Path(tmp) / "backups"),
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        correr(app / "python" / "python.exe", "-m", "escritorio", "--probar", cwd=app, env=entorno)
 
     paso("Instalador")
+    ENTREGA.mkdir(exist_ok=True)
     correr(
-        iscc, "/Qp",
-        f"/DArmado={ARMADO}", f"/DSalida={ENTREGA}", f"/DVersion={date.today():%Y.%m.%d}",
-        INSTALADOR / "inventario.iss",
+        iscc, "/Qp", f"/DArmado={ARMADO}", f"/DSalida={ENTREGA}", f"/DVersion={version}",
+        INSTALADOR / "autocatalog.iss",
     )
-    print(f"\nListo. En {ENTREGA}:")
-    for archivo in sorted(ENTREGA.iterdir()):
-        if archivo.is_file():
-            print(f"  {archivo.name}  ({archivo.stat().st_size / 1_000_000:.1f} MB)")
+    return ENTREGA / f"AutoCatalog-Setup-{version}.exe"
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--datos", action="store_true", help="arma el .zip de datos iniciales")
+    archivo = armar_backup() if parser.parse_args().datos else armar_instalador()
+    print(f"\nListo: {archivo}  ({archivo.stat().st_size / 1_000_000:.1f} MB)")
 
 
 if __name__ == "__main__":

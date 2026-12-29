@@ -1,0 +1,51 @@
+# Subir un tag v1.2.3 arma el instalador y lo publica. Las PC que ya tienen la app lo
+# bajan solas (escritorio/actualizador.py) y comprueban la suma de SHA256SUMS.txt.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: El tag tiene que coincidir con VERSION
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "El tag es $env:GITHUB_REF_NAME y VERSION dice $version" }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: pip install -r requirements.txt
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
+      - run: choco install innosetup --version=6.7.1 --no-progress -y
+      - run: python instalador/armar.py
+      - name: Instalar y probar lo instalado
+        run: |
+          $exe = Get-Item entrega/AutoCatalog-Setup-*.exe
+          $destino = "$env:RUNNER_TEMP/instalado"
+          $p = Start-Process $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$destino`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "El instalador terminó con $($p.ExitCode)" }
+          Push-Location $destino
+          ./python/python.exe -m escritorio --probar
+          if ($LASTEXITCODE -ne 0) { throw "La app instalada no levanta" }
+      - name: Sumas y publicación
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Set-Location entrega
+          $exe = Get-Item AutoCatalog-Setup-*.exe
+          $suma = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD/SHA256SUMS.txt", "$suma  $($exe.Name)`n")
+          gh release create $env:GITHUB_REF_NAME $exe.Name SHA256SUMS.txt --title $env:GITHUB_REF_NAME --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo publicar" }

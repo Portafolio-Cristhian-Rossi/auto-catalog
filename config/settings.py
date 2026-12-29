@@ -115,6 +115,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': DATA_DIR / 'inventario.sqlite3',
+        # En archivo y no en memoria: los backups copian la base por su ruta.
+        'TEST': {'NAME': DATA_DIR / 'pruebas.sqlite3'},
     }
 }
 

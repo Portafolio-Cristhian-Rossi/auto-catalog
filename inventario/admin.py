@@ -224,6 +224,9 @@ class ProductoAdmin(admin.ModelAdmin):
             kwargs["form_class"] = CampoTipoPieza
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {"title": "Cambiar varios a la vez"} | (extra_context or {}))
+
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         campo = super().formfield_for_dbfield(db_field, request, **kwargs)
         if db_field.name == "vinetas":
