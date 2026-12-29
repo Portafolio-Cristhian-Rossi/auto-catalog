@@ -110,3 +110,8 @@ class PruebaActualizador(SimpleTestCase):
         with override_settings(VERSION="1.10.0"):
             act.limpiar()
         self.assertFalse(act.carpeta().exists())
+
+    @mock.patch.object(act, "_guardar_estado", side_effect=OSError("disco lleno"))
+    def test_si_no_puede_anotar_la_descarga_avisa(self, guardar):
+        with self.assertRaises(act.ErrorDeActualizacion):
+            self.bajar()

@@ -58,7 +58,11 @@ class Restaurar(PruebaPanel):
         import sqlite3
 
         base = Path(settings.DATA_DIR) / "chica.sqlite3"
-        sqlite3.connect(base).close()
+        conexion = sqlite3.connect(base)
+        conexion.execute("CREATE TABLE django_migrations (app TEXT, name TEXT)")
+        conexion.execute("CREATE TABLE inventario_producto (id INTEGER)")
+        conexion.commit()
+        conexion.close()
         self.addCleanup(base.unlink)
         with zipfile.ZipFile(ruta, "w") as z:
             z.write(base, respaldo.NOMBRE_BASE)

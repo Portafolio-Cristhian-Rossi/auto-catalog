@@ -129,11 +129,11 @@ def bajar(version):
         if _suma_de(parcial) != suma:
             raise ErrorDeActualizacion("El instalador llegó incompleto o dañado.")
         os.replace(parcial, destino)
+        _guardar_estado({"version": version.numero, "suma": suma, "intentos": 0})
     except (OSError, HTTPException, ValueError) as e:
         raise ErrorDeActualizacion(f"No se pudo bajar la versión {version.numero}: {e}") from e
     finally:
         parcial.unlink(missing_ok=True)
-    _guardar_estado({"version": version.numero, "suma": suma, "intentos": 0})
     return destino
 
 

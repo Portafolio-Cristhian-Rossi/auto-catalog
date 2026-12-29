@@ -9,6 +9,8 @@ import time
 from ctypes import wintypes
 
 NOMBRE = "AutoCatalog"
+INSTALADOR = "AutoCatalogSetup"  # existe mientras el instalador está trabajando
+SINCRONIZAR = 0x00100000
 YA_EXISTE = 183
 RESTAURAR = 9
 
@@ -16,6 +18,8 @@ kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32.CreateMutexW.restype = wintypes.HANDLE
 kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+kernel32.OpenMutexW.restype = wintypes.HANDLE
+kernel32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 user32.FindWindowW.restype = wintypes.HWND
 user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
@@ -33,6 +37,23 @@ def tomar(nombre=NOMBRE):
         kernel32.CloseHandle(manija)
         return False
     _mutex = manija
+    return True
+
+
+def existe(nombre):
+    manija = kernel32.OpenMutexW(SINCRONIZAR, False, nombre)
+    if manija:
+        kernel32.CloseHandle(manija)
+    return bool(manija)
+
+
+def esperar_instalador(segundos):
+    """True si no hay (o ya terminó) una instalación en curso."""
+    limite = time.monotonic() + segundos
+    while existe(INSTALADOR):
+        if time.monotonic() >= limite:
+            return False
+        time.sleep(0.3)
     return True
 
 

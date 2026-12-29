@@ -18,6 +18,16 @@ def cartel(texto):
     ctypes.windll.user32.MessageBoxW(None, texto, "AutoCatalog", 0x30)
 
 
+def cartel_aparte(texto):
+    """Desde otro proceso: este tiene que terminar ya, para no trabar al instalador."""
+    subprocess.Popen(
+        ["powershell", "-NoProfile", "-Command",
+         "Add-Type -AssemblyName System.Windows.Forms; "
+         f"[void][Windows.Forms.MessageBox]::Show('{texto}', 'AutoCatalog')"],
+        cwd=os.environ.get("SystemRoot", "C:\\"), creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+
+
 def hay_webview2():
     for raiz, clave in (
         (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\{WEBVIEW2}"),
@@ -63,14 +73,20 @@ def probar():
 def main():
     parser = argparse.ArgumentParser(prog="escritorio")
     parser.add_argument("--probar", action="store_true", help="levanta sin ventana, comprueba y sale")
+    # La abre el propio instalador al terminar: todavía se está cerrando.
+    parser.add_argument("--recien-instalada", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--aviso", default="", help=argparse.SUPPRESS)
     opciones = parser.parse_args()
 
     from . import instancia
 
-    if not opciones.probar and not instancia.tomar():
-        instancia.traer_al_frente()
-        return 0
+    if not opciones.probar:
+        # Sin ventana todavía, la otra copia puede estar cerrándose: se prueba una vez más.
+        if not instancia.tomar() and (instancia.traer_al_frente() or not instancia.tomar()):
+            return 0
+        if not instancia.esperar_instalador(30 if opciones.recien_instalada else 0):
+            cartel_aparte("Se está instalando una actualización. Esperá un minuto y volvé a abrir.")
+            return 0
 
     os.chdir(RAIZ)
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")

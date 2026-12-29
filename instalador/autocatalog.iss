@@ -17,6 +17,8 @@ AppPublisherURL=https://github.com/Portafolio-Cristhian-Rossi/auto-catalog
 ; base, fotos y backups en su propia carpeta, y en Archivos de programa no podría.
 DefaultDirName={localappdata}\{#Nombre}
 PrivilegesRequired=lowest
+; La app lo mira al abrir, para no arrancar con los archivos a medio copiar.
+SetupMutex=AutoCatalogSetup
 DisableProgramGroupPage=yes
 OutputDir={#Salida}
 OutputBaseFilename={#Nombre}-Setup-{#Version}
@@ -61,9 +63,9 @@ Name: "{autodesktop}\{#Nombre}"; Filename: "{app}\python\pythonw.exe"; Parameter
 Name: "{autoprograms}\{#Nombre}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m escritorio"; WorkingDir: "{app}"; IconFilename: "{app}\autocatalog.ico"
 
 [Run]
-Filename: "{app}\python\pythonw.exe"; Parameters: "-m escritorio"; Description: "Abrir {#Nombre} ahora"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\python\pythonw.exe"; Parameters: "-m escritorio --recien-instalada"; Description: "Abrir {#Nombre} ahora"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
 ; "Reiniciar y actualizar": la app pide que se la vuelva a abrir.
-Filename: "{app}\python\pythonw.exe"; Parameters: "-m escritorio"; WorkingDir: "{app}"; Flags: nowait; Check: HayQueReabrir
+Filename: "{app}\python\pythonw.exe"; Parameters: "-m escritorio --recien-instalada"; WorkingDir: "{app}"; Flags: nowait; Check: HayQueReabrir
 
 [Code]
 function HayQueReabrir: Boolean;

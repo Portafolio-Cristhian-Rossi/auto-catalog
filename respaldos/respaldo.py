@@ -11,6 +11,8 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import zipfile
 import zlib
@@ -19,7 +21,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
-from django.db import connections
+from django.db import connection, connections
+from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.recorder import MigrationRecorder
 from django.utils import timezone
 
@@ -29,6 +33,9 @@ NOMBRE_BASE = "inventario.sqlite3"
 NOMBRE_MANIFIESTO = "backup.json"
 RE_NOMBRE = re.compile(r"^backup_(\d{4}-\d{2}-\d{2}_\d{6})_([a-z\-]+)\.zip$")
 FORMATO_FECHA = "%Y-%m-%d_%H%M%S"
+# Sin estas tablas, una base SQLite no es de esta aplicación.
+TABLAS = {"django_migrations", "inventario_producto"}
+APPS = {"inventario", "catalogos", "respaldos"}
 # Carpetas de data/media que no se respaldan porque se regeneran solas.
 MEDIA_EXCLUIDA = {"cache_pdf"}
 # Ya vienen comprimidos: comprimirlos de nuevo solo gasta tiempo.
@@ -75,11 +82,11 @@ def ruta_base():
     return Path(settings.DATABASES["default"]["NAME"])
 
 
-def hacer_backup(motivo):
+def hacer_backup(motivo, carpeta=None):
     """Crea un backup y aplica la rotación. Devuelve el Backup creado."""
     if motivo not in MOTIVOS:
         raise ValueError(f"Motivo desconocido: {motivo}")
-    carpeta = carpeta_destino()
+    carpeta = carpeta or carpeta_destino()
     try:
         carpeta.mkdir(parents=True, exist_ok=True)
     except OSError as e:
@@ -108,7 +115,7 @@ def hacer_backup(motivo):
                 z.writestr(NOMBRE_MANIFIESTO, json.dumps(manifiesto(ahora, motivo), indent=2))
         # Recién completo se le pone el nombre final: un corte a mitad no deja un .zip roto.
         os.replace(parcial, destino)
-    except OSError as e:
+    except (OSError, sqlite3.Error) as e:
         parcial.unlink(missing_ok=True)
         raise ErrorDeRespaldo(f"No se pudo escribir el backup en {carpeta}: {e}") from e
 
@@ -206,6 +213,21 @@ def respaldo_diario():
     return hacer_backup("diario")
 
 
+def respaldar_antes_de_migrar():
+    """Al abrir una versión nueva: un backup de la base como estaba, antes de cambiarla."""
+    ejecutor = MigrationExecutor(connection)
+    if not ejecutor.loader.applied_migrations:
+        return None  # base recién creada
+    if not ejecutor.migration_plan(ejecutor.loader.graph.leaf_nodes()):
+        return None
+    try:
+        return hacer_backup("antes-de-actualizar")
+    except ErrorDeRespaldo:
+        # Disco externo desconectado: mejor en esta PC que en ningún lado.
+        logger.exception("Se respalda en la carpeta por defecto")
+        return hacer_backup("antes-de-actualizar", settings.CARPETA_BACKUPS_POR_DEFECTO)
+
+
 def extraer(ruta_zip, destino):
     """Descomprime un backup en destino, comprobando que lo sea y que la base esté sana."""
     ruta_zip = Path(ruta_zip)
@@ -218,6 +240,8 @@ def extraer(ruta_zip, destino):
             z.extractall(destino)
     except (zipfile.BadZipFile, zlib.error):
         raise ErrorDeRespaldo("El archivo está dañado o no es un .zip.")
+    except (RuntimeError, NotImplementedError):  # con contraseña, u otra compresión
+        raise ErrorDeRespaldo("El .zip tiene contraseña o un formato que no se puede abrir.")
     except OSError as e:
         raise ErrorDeRespaldo(f"No se pudo descomprimir el backup: {e}")
     verificar_base(Path(destino) / NOMBRE_BASE)
@@ -230,53 +254,94 @@ def validar_zip(ruta_zip):
 
 
 def restaurar(ruta_zip):
-    """Reemplaza la base y las fotos por las de un backup. Con la aplicación cerrada."""
+    """Reemplaza la base y las fotos por las de un backup. Con la aplicación cerrada.
+
+    Todo o nada: el backup se migra a esta versión antes de tocar los datos, y si algo no
+    se puede reemplazar se vuelve atrás.
+    """
     # En la carpeta de datos: mover la base entre discos distintos no es posible.
     with tempfile.TemporaryDirectory(dir=settings.DATA_DIR) as tmp:
         tmp = Path(tmp)
         extraer(ruta_zip, tmp)
+        trae_clave = (tmp / "secret_key.txt").exists()
+        migrar_copia(tmp)
+
+        from .models import ConfiguracionRespaldos
+
+        # La carpeta de backups es de esta PC: no vuelve atrás con los datos.
+        conservar_carpeta(tmp / NOMBRE_BASE, ConfiguracionRespaldos.obtener().carpeta)
 
         # Antes de pisar nada, se respalda lo que hay ahora.
         previo = hacer_backup("antes-de-restaurar")
         connections.close_all()
 
-        destino_base = ruta_base()
-        try:
-            os.replace(tmp / NOMBRE_BASE, destino_base)
-        except PermissionError:
-            raise ErrorDeRespaldo(
-                "La base está en uso. Cerrá la aplicación y volvé a intentar."
-            )
-
         media = Path(settings.MEDIA_ROOT)
         vieja = media.with_name(media.name + "_antes_de_restaurar")
+        shutil.rmtree(vieja, ignore_errors=True)
+        (tmp / "media").mkdir(exist_ok=True)
+        # Primero las fotos: es lo que puede tener abierto otro programa.
         try:
             if media.exists():
-                shutil.rmtree(vieja, ignore_errors=True)
                 media.rename(vieja)
-            if (tmp / "media").exists():
-                shutil.move(tmp / "media", media)
-            else:
-                media.mkdir(parents=True)
+            (tmp / "media").rename(media)
+            os.replace(tmp / NOMBRE_BASE, ruta_base())
         except OSError as e:
+            if vieja.exists():
+                if media.exists():
+                    media.rename(tmp / "media_descartada")
+                vieja.rename(media)
             raise ErrorDeRespaldo(
-                f"La base se restauró, pero las fotos no ({e}). Cerrá todo lo que tenga "
-                f"abierta la carpeta {media} y volvé a restaurar el mismo backup."
+                f"Hay un archivo en uso ({e.filename or e}). Cerrá los programas que tengan "
+                "abiertas fotos o catálogos y volvé a intentar. Quedó todo como estaba."
             )
         shutil.rmtree(vieja, ignore_errors=True)
 
-        if (tmp / "secret_key.txt").exists():
+        if trae_clave:
             shutil.copy(tmp / "secret_key.txt", Path(settings.DATA_DIR) / "secret_key.txt")
     return previo
 
 
+def migrar_copia(carpeta):
+    """Lleva la base de esa carpeta a esta versión, en un proceso con sus propios datos."""
+    r = subprocess.run(
+        [sys.executable, str(settings.BASE_DIR / "manage.py"), "migrate", "--noinput", "-v0"],
+        cwd=settings.BASE_DIR,
+        env=os.environ | {"AUTOCATALOG_DATA": str(carpeta), "PYTHONIOENCODING": "utf-8"},
+        stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace",
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    if r.returncode:
+        logger.error("No se pudo migrar el backup:\n%s", r.stderr)
+        raise ErrorDeRespaldo("El backup no se puede adaptar a esta versión. Quedó todo como estaba.")
+
+
+def conservar_carpeta(base, carpeta):
+    conexion = sqlite3.connect(base)
+    try:
+        conexion.execute(
+            "INSERT OR REPLACE INTO respaldos_configuracionrespaldos (id, carpeta) VALUES (1, ?)",
+            (carpeta,),
+        )
+        conexion.commit()
+    finally:
+        conexion.close()
+
+
 def verificar_base(ruta):
+    """Que esté sana, que sea de esta aplicación y que no sea de una versión más nueva."""
     conexion = sqlite3.connect(ruta)
     try:
         resultado = conexion.execute("PRAGMA integrity_check").fetchone()[0]
+        if resultado != "ok":
+            raise ErrorDeRespaldo(f"La base del backup está dañada: {resultado}")
+        tablas = {t for t, in conexion.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if not TABLAS <= tablas:
+            raise ErrorDeRespaldo("El archivo no es un backup del inventario.")
+        aplicadas = set(conexion.execute("SELECT app, name FROM django_migrations"))
     except sqlite3.DatabaseError as e:
         raise ErrorDeRespaldo(f"La base del backup está dañada: {e}")
     finally:
         conexion.close()
-    if resultado != "ok":
-        raise ErrorDeRespaldo(f"La base del backup está dañada: {resultado}")
+    conocidas = set(MigrationLoader(None).disk_migrations)
+    if any(m[0] in APPS and m not in conocidas for m in aplicadas):
+        raise ErrorDeRespaldo("El backup es de una versión más nueva. Actualizá la aplicación y volvé a intentar.")

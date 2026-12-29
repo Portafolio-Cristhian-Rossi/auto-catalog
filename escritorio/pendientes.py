@@ -5,10 +5,13 @@ restaurar un backup es anotarlo acá y reiniciar.
 """
 
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -36,8 +39,6 @@ def anotar_restauracion(ruta, borrar_despues=False):
 
 def ejecutar():
     """Hace lo anotado. Se borra antes de empezar: un fallo no se repite en cada arranque."""
-    from django.core.management import call_command
-
     from respaldos import respaldo
 
     if not hay():
@@ -48,16 +49,18 @@ def ejecutar():
     try:
         datos = json.loads(texto)
         ruta = Path(datos["restaurar"])
-        respaldo.restaurar(ruta)
-        call_command("migrate", interactive=False, verbosity=0)
+        previo = respaldo.restaurar(ruta)
     except respaldo.ErrorDeRespaldo as e:
         return Resultado(False, f"No se cargaron los datos: {e}")
     except (ValueError, KeyError, TypeError):
         return Resultado(False, "No se cargaron los datos: la anotación estaba dañada. Volvé a intentarlo.")
+    except Exception:
+        logger.exception("Falló la restauración")
+        return Resultado(False, "No se cargaron los datos por un error inesperado. El detalle quedó en data/registro.log.")
     finally:
         if ruta and datos.get("borrar_despues"):
             ruta.unlink(missing_ok=True)
-    return Resultado(True, "Datos cargados. Lo que había antes quedó guardado en un backup.")
+    return Resultado(True, f"Datos cargados. Lo que había antes quedó guardado en {previo.ruta}")
 
 
 def dejar_aviso(resultado):

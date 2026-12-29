@@ -15,6 +15,8 @@ PANTALLA = """<!doctype html><html lang="es"><meta charset="utf-8"><body style="
 display:grid;place-items:center;font:17px 'Segoe UI',sans-serif;color:#1d1d1d;background:#fff">
 <div style="max-width:560px;padding:24px">{}</div></body></html>"""
 
+ICONO = "autocatalog.ico"
+
 _ventana = None
 _reiniciar = False
 
@@ -46,6 +48,7 @@ def preparar():
 
     from respaldos import respaldo
 
+    respaldo.respaldar_antes_de_migrar()
     call_command("migrate", interactive=False, verbosity=0)
     if resultado := pendientes.ejecutar():
         pendientes.dejar_aviso(resultado)
@@ -54,7 +57,6 @@ def preparar():
     except respaldo.ErrorDeRespaldo:
         # Disco externo desconectado: la app abre igual y el inicio avisa.
         logger.exception("No se pudo hacer el backup diario")
-    actualizador.limpiar()
 
 
 def abrir(aviso=""):
@@ -69,16 +71,18 @@ def abrir(aviso=""):
 
     def arrancar():
         try:
+            # Antes que nada: si esta versión no abre, tiene que poder llegar la que lo arregle.
+            actualizador.limpiar()
+            actualizador.vigilar()
             preparar()
             url = servidor.iniciar()
-            actualizador.vigilar()
             ventana.load_url(url)
         except Exception as e:
             logger.exception("No se pudo abrir la app")
             registro = html.escape(str(settings.DATA_DIR / "registro.log"))
             ventana.load_html(PANTALLA.format(
                 "<h1 style='font-size:24px'>No se pudo abrir</h1>"
-                f"<p>{html.escape(str(e))}</p><p>Los datos no se tocaron. Cerrá y volvé a abrir; si "
+                f"<p>{html.escape(str(e))}</p><p>Cerrá y volvé a abrir; si "
                 f"sigue igual, pasale este archivo a quien te instaló el programa:<br><b>{registro}</b></p>"
             ))
         finally:
@@ -97,5 +101,5 @@ def abrir(aviso=""):
 
 
 def _icono():
-    icono = settings.BASE_DIR / "inventario.ico"
+    icono = settings.BASE_DIR / ICONO
     return str(icono) if icono.exists() else None
