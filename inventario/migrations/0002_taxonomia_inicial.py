@@ -1,5 +1,5 @@
-"""Carga la taxonomía inicial (Sistema → Tipo de pieza → atributos) armada a partir
-de los catálogos. Después se edita libremente desde el panel."""
+"""Carga la taxonomía inicial (Sistema → Tipo de pieza → atributos) para una
+bicicletería. Después se edita libremente desde el panel."""
 
 from django.db import migrations
 

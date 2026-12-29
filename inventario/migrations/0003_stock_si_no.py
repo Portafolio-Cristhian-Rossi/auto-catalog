@@ -1,4 +1,5 @@
-"""El stock pasa de cantidad a sí/no: es un requisito de esta realidad."""
+"""El stock pasa de cantidad a sí/no: requisito: el negocio no
+lleva cantidades, solo registra si tiene o no cada producto."""
 
 from django.db import migrations, models
 

@@ -31,7 +31,7 @@ class Migration(migrations.Migration):
             name='DisenoCatalogo',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('logo', models.FileField(blank=True, help_text='Logo del negocio (PNG con fondo transparente o SVG). Si no hay, se usa el logotipo propio de los catálogos anteriores.', upload_to='identidad/', validators=[django.core.validators.FileExtensionValidator(['png', 'jpg', 'jpeg', 'webp', 'svg'])])),
+                ('logo', models.FileField(blank=True, help_text='Logo del negocio (PNG con fondo transparente o SVG). Si no hay, se escribe el nombre.', upload_to='identidad/', validators=[django.core.validators.FileExtensionValidator(['png', 'jpg', 'jpeg', 'webp', 'svg'])])),
                 ('textos_sobre_imagenes', models.BooleanField(default=True, help_text='En la portada y en las aperturas de sección con imagen, agrega una franja con el logo y el título. Desmarcalo si las imágenes ya traen sus propios textos.', verbose_name='escribir el título sobre las imágenes')),
                 ('portada', models.ForeignKey(blank=True, help_text='La que viene elegida al generar un catálogo. Sin imagen, la portada se arma con fotos de productos.', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='catalogos.imagen', verbose_name='portada por defecto')),
             ],

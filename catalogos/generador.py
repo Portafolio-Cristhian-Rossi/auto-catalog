@@ -174,7 +174,7 @@ def logo_de(marca):
 
 
 def logo_principal(diseno):
-    """El logo del negocio: el subido, o el logotipo extraído de los PDF, o "" (texto)."""
+    """El logo del negocio: el subido, o el logotipo local, o "" (se escribe el nombre)."""
     origen = diseno.ruta_logo
     return logo_recortado(origen, "principal") if origen else ""
 
@@ -444,6 +444,7 @@ def generar(catalogo):
             "fotos_portada": portada(secciones, paginas),
             "marcas": marcas_con_logo(paginas),
             "logo": logo_principal(diseno),
+            "negocio": diseno.nombre_negocio,
             "imagen_portada": imagen_de_pagina(catalogo.portada),
             "textos_sobre_imagenes": diseno.textos_sobre_imagenes,
             "bosquejo": bosquejo.para_pdf(diseno, secciones, imagen_de_pagina) if secciones else None,

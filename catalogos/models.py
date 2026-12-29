@@ -9,9 +9,9 @@ from django.utils import timezone
 
 from inventario.models import Producto, Sistema
 
-# Logotipo propio sacado de los catálogos viejos. Se usa
-# cuando no se subió un logo.
-LOGOTIPO_EXTRAIDO = Path("identidad") / "logotipo_local.svg"
+# Un logotipo dejado a mano en data/media/ (por ejemplo, sacado de un catálogo anterior).
+# Se usa cuando no se subió un logo.
+LOGOTIPO_LOCAL = "identidad/logotipo_*.svg"
 
 # Dibujo de la bici para el índice cuando no se eligió otra imagen (es nuestro: se versiona).
 BOSQUEJO_ESTANDAR = Path(__file__).parent / "static" / "catalogos" / "bosquejo_bici.svg"
@@ -42,13 +42,19 @@ class Imagen(models.Model):
 class DisenoCatalogo(models.Model):
     """Identidad del catálogo. Hay una sola fila (ver obtener())."""
 
+    nombre_negocio = models.CharField(
+        "nombre del negocio",
+        max_length=60,
+        default="Mi bicicletería",
+        help_text="Aparece en el menú y, si no hay logo, en el catálogo.",
+    )
     logo = models.FileField(
         upload_to="identidad/",
         blank=True,
         validators=[FileExtensionValidator(["png", "jpg", "jpeg", "webp", "svg"])],
         help_text=(
-            "Logo del negocio (PNG con fondo transparente o SVG). Si no hay, se usa el "
-            "logotipo propio de los catálogos anteriores."
+            "Logo del negocio (PNG con fondo transparente o SVG). Si no hay, se escribe "
+            "el nombre."
         ),
     )
     portada = models.ForeignKey(
@@ -101,11 +107,10 @@ class DisenoCatalogo(models.Model):
 
     @property
     def ruta_logo(self):
-        """El logo subido; si no hay, el extraído de los PDF; si tampoco, None."""
+        """El logo subido; si no hay, el logotipo local; si tampoco, None."""
         if self.logo and Path(self.logo.path).exists():
             return Path(self.logo.path)
-        extraido = Path(settings.MEDIA_ROOT) / LOGOTIPO_EXTRAIDO
-        return extraido if extraido.exists() else None
+        return next(iter(sorted(Path(settings.MEDIA_ROOT).glob(LOGOTIPO_LOCAL))), None)
 
 
 class PuntoBosquejo(models.Model):

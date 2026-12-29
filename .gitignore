@@ -15,3 +15,10 @@ salida/
 instalador/armado/
 instalador/cache/
 entrega/
+
+# Lo específico de un cliente: herramientas y notas que quedan solo en esta PC
+local/
+
+# Documentos de trabajo y capturas con datos del negocio
+docs/
+portafolio/

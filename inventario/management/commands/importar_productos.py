@@ -1,4 +1,4 @@
-"""Importa productos desde un CSV.
+"""Importa productos desde un CSV (el formato está en el README).
 
 Uso:
     .venv\\Scripts\\python manage.py importar_productos

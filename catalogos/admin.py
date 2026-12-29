@@ -88,7 +88,7 @@ class AperturaSeccionInline(admin.TabularInline):
 class DisenoCatalogoAdmin(admin.ModelAdmin):
     """Una sola pantalla: logo, portada por defecto e imagen de cada sección."""
 
-    fields = ["logo", "logo_en_uso", "portada", "textos_sobre_imagenes", "bosquejo_del_indice"]
+    fields = ["nombre_negocio", "logo", "logo_en_uso", "portada", "textos_sobre_imagenes", "bosquejo_del_indice"]
     readonly_fields = ["logo_en_uso", "bosquejo_del_indice"]
 
     def get_urls(self):
@@ -147,10 +147,10 @@ class DisenoCatalogoAdmin(admin.ModelAdmin):
             origen = "el logo subido"
             url = obj.logo.url
         elif obj.ruta_logo:
-            origen = "el logotipo propio de los catálogos anteriores (porque no hay uno subido)"
+            origen = "el logotipo que está en la carpeta de datos (porque no hay uno subido)"
             url = f"{settings.MEDIA_URL}identidad/{obj.ruta_logo.name}"
         else:
-            return "Ninguno: el catálogo escribe “Mi bicicletería” en letra común."
+            return f"Ninguno: el catálogo escribe “{obj.nombre_negocio}” en letra común."
         return format_html(
             '<img src="{}" style="height:48px;background:#fff;padding:6px;border:1px solid #ddd">'
             '<br><span style="color:var(--body-quiet-color)">Es {}.</span>',

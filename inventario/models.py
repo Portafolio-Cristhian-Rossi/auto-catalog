@@ -99,7 +99,7 @@ class GrupoVersiones(models.Model):
     Cada versión es un Producto con su código, precio y stock (así las alertas, la
     importación y el registro de catálogos no cambian); el grupo pone lo compartido:
     nombre, viñetas y fotos. Por ejemplo, "Adaptador de válvula" con las versiones
-    "Francesas" (AVF001) y "Americanas" (AVA002).
+    "Francesas" (VAL-01) y "Americanas" (VAL-02).
     """
 
     nombre = models.CharField(max_length=150)
@@ -175,7 +175,7 @@ class Producto(models.Model):
         help_text="Durante los primeros días desde esta fecha lleva el sello NUEVO.",
     )
     estado = models.CharField(max_length=15, choices=Estado, default=Estado.ACTIVO)
-    # Sí/no y no una cantidad: es un requisito de esta realidad.
+    # Requisito: el negocio no lleva cantidades, solo registra si lo tiene o no.
     en_stock = models.BooleanField(
         "en stock",
         default=True,
