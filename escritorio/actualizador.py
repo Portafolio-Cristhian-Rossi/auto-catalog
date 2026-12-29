@@ -223,9 +223,13 @@ def instalar(reabrir):
         logger.exception("No se actualiza sin un backup previo")
         return False
     _guardar_estado(estado | {"intentos": estado["intentos"] + 1})
-    comando = [str(ruta), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+    comando = [str(ruta), "/SUPPRESSMSGBOXES", "/NORESTART"]
     if reabrir:
-        comando.append("/REABRIR=1")
+        # Alguien está esperando: /SILENT muestra la barra de progreso. Sin Cancelar,
+        # porque a esa altura el código viejo ya se borró.
+        comando += ["/SILENT", "/NOCANCEL", "/REABRIR=1"]
+    else:
+        comando.append("/VERYSILENT")
     try:
         subprocess.Popen(comando, close_fds=True)
     except OSError:

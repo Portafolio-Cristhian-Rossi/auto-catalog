@@ -84,8 +84,12 @@ class PruebaActualizador(SimpleTestCase):
         self.bajar()
         self.assertTrue(act.instalar(reabrir=True))
         self.assertIn("/REABRIR=1", popen.call_args.args[0])
+        # Quien espera ve el progreso, y no puede cortarlo por la mitad.
+        self.assertIn("/SILENT", popen.call_args.args[0])
+        self.assertIn("/NOCANCEL", popen.call_args.args[0])
         self.assertTrue(act.instalar(reabrir=False))
         self.assertNotIn("/REABRIR=1", popen.call_args.args[0])
+        self.assertIn("/VERYSILENT", popen.call_args.args[0])
         self.assertFalse(act.instalar(reabrir=False))
         self.assertEqual((popen.call_count, backup.call_count), (2, 2))
 
