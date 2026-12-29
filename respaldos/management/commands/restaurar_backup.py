@@ -33,4 +33,4 @@ class Command(BaseCommand):
             raise CommandError(str(e))
         self.stdout.write(self.style.SUCCESS("Backup restaurado."))
         self.stdout.write(f"El estado anterior quedó guardado en {previo.ruta}")
-        self.stdout.write("Al abrir la aplicación con iniciar.bat se actualiza la base si hace falta.")
+        self.stdout.write("Al abrir la aplicación se actualiza la base si hace falta.")

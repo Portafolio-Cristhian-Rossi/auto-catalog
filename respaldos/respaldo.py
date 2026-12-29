@@ -13,6 +13,7 @@ import shutil
 import sqlite3
 import tempfile
 import zipfile
+import zlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -39,7 +40,8 @@ MOTIVOS = {
     "antes-de-importar": "antes de importar",
     "antes-de-generar": "antes de generar un catálogo",
     "antes-de-restaurar": "antes de restaurar",
-    # El que viaja con el instalador: lo carga iniciar.bat la primera vez.
+    "antes-de-actualizar": "antes de actualizar",
+    # El .zip que se entrega aparte: se carga desde la pantalla de bienvenida.
     "datos-iniciales": "datos iniciales",
 }
 
@@ -204,22 +206,35 @@ def respaldo_diario():
     return hacer_backup("diario")
 
 
-def restaurar(ruta_zip):
-    """Reemplaza la base y las fotos por las de un backup. Con la aplicación cerrada."""
+def extraer(ruta_zip, destino):
+    """Descomprime un backup en destino, comprobando que lo sea y que la base esté sana."""
     ruta_zip = Path(ruta_zip)
     if not ruta_zip.exists():
         raise ErrorDeRespaldo(f"No existe {ruta_zip}")
+    try:
+        with zipfile.ZipFile(ruta_zip) as z:
+            if NOMBRE_BASE not in z.namelist():
+                raise ErrorDeRespaldo("El archivo no es un backup del inventario.")
+            z.extractall(destino)
+    except (zipfile.BadZipFile, zlib.error):
+        raise ErrorDeRespaldo("El archivo está dañado o no es un .zip.")
+    except OSError as e:
+        raise ErrorDeRespaldo(f"No se pudo descomprimir el backup: {e}")
+    verificar_base(Path(destino) / NOMBRE_BASE)
 
-    with tempfile.TemporaryDirectory() as tmp:
+
+def validar_zip(ruta_zip):
+    """Falla con ErrorDeRespaldo si el archivo no se puede restaurar. No toca nada."""
+    with tempfile.TemporaryDirectory(dir=settings.DATA_DIR) as tmp:
+        extraer(ruta_zip, tmp)
+
+
+def restaurar(ruta_zip):
+    """Reemplaza la base y las fotos por las de un backup. Con la aplicación cerrada."""
+    # En la carpeta de datos: mover la base entre discos distintos no es posible.
+    with tempfile.TemporaryDirectory(dir=settings.DATA_DIR) as tmp:
         tmp = Path(tmp)
-        try:
-            with zipfile.ZipFile(ruta_zip) as z:
-                if NOMBRE_BASE not in z.namelist():
-                    raise ErrorDeRespaldo("El archivo no es un backup del inventario.")
-                z.extractall(tmp)
-        except zipfile.BadZipFile:
-            raise ErrorDeRespaldo("El archivo está dañado o no es un .zip.")
-        verificar_base(tmp / NOMBRE_BASE)
+        extraer(ruta_zip, tmp)
 
         # Antes de pisar nada, se respalda lo que hay ahora.
         previo = hacer_backup("antes-de-restaurar")
@@ -230,7 +245,7 @@ def restaurar(ruta_zip):
             os.replace(tmp / NOMBRE_BASE, destino_base)
         except PermissionError:
             raise ErrorDeRespaldo(
-                "La base está en uso. Cerrá la aplicación (la ventana negra) y volvé a intentar."
+                "La base está en uso. Cerrá la aplicación y volvé a intentar."
             )
 
         media = Path(settings.MEDIA_ROOT)

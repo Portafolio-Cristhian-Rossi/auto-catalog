@@ -20,6 +20,9 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# La versión publicada: el tag v1.2.3 tiene que coincidir con este archivo.
+VERSION = (BASE_DIR / 'VERSION').read_text(encoding='utf-8').strip()
+
 # Datos locales del negocio (base SQLite, fotos, clave secreta). No se versiona.
 # AUTOCATALOG_DATA permite apuntar a otra carpeta, por ejemplo para probar una
 # importación sin tocar la base real.

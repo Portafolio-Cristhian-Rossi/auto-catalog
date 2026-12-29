@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 class RespaldoDiarioMiddleware:
     """Hace el backup del día con el primer pedido de cada día.
 
-    iniciar.bat también lo hace al arrancar, pero la app puede quedar abierta varios
+    La ventana también lo hace al abrir, pero la app puede quedar abierta varios
     días seguidos. Si falla (por ejemplo, el disco externo no está conectado) no se
     corta nada: la pantalla de inicio muestra cuándo fue el último backup.
     """

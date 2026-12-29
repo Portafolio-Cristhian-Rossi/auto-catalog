@@ -10,7 +10,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--diario",
             action="store_true",
-            help="Solo si todavía no hay un backup de hoy (lo usa iniciar.bat).",
+            help="Solo si todavía no hay un backup de hoy (para programarlo).",
         )
 
     def handle(self, *args, **opciones):
