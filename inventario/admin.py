@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.contrib.auth.models import Group, User
 from django.utils.html import format_html, format_html_join
 
 from .models import (
@@ -17,6 +18,10 @@ from .models import (
 admin.site.site_header = "AutoCatalog"
 admin.site.site_title = "AutoCatalog"
 admin.site.index_title = "Panel"
+
+# No hay login: no hay usuarios para administrar.
+admin.site.unregister(User)
+admin.site.unregister(Group)
 
 
 def _miniatura(imagen, alto=60):

@@ -6,6 +6,9 @@ from django.views.generic import RedirectView
 
 urlpatterns = [
     path("", RedirectView.as_view(url="/admin/", permanent=False)),
+    # No hay login: si algo lleva a estas direcciones, vuelve al inicio.
+    path("admin/login/", RedirectView.as_view(url="/", permanent=False)),
+    path("admin/logout/", RedirectView.as_view(url="/", permanent=False)),
     path("admin/", admin.site.urls),
 ]
 

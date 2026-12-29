@@ -30,8 +30,6 @@ if defined PRIMERA_VEZ if exist datos-iniciales.zip (
     %PY% manage.py backup
 )
 
-%PY% manage.py primer_usuario || goto error
-
 REM Backup del día. Si falla (disco externo desconectado) la app arranca igual:
 REM la pantalla de inicio avisa cuándo fue el último.
 %PY% manage.py backup --diario

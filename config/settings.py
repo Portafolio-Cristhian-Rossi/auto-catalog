@@ -10,7 +10,11 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import atexit
 import os
+import shutil
+import sys
+import tempfile
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -19,6 +23,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Datos locales del negocio (base SQLite, fotos, clave secreta). No se versiona.
 # AUTOCATALOG_DATA permite apuntar a otra carpeta, por ejemplo para probar una
 # importación sin tocar la base real.
+# Los tests van siempre a una carpeta temporal: nunca tocan los datos ni los backups reales.
+if sys.argv[1:2] == ['test']:
+    os.environ['AUTOCATALOG_DATA'] = tempfile.mkdtemp(prefix='autocatalog_test_')
+    os.environ['AUTOCATALOG_BACKUPS'] = os.path.join(os.environ['AUTOCATALOG_DATA'], 'backups')
+    atexit.register(shutil.rmtree, os.environ['AUTOCATALOG_DATA'], ignore_errors=True)
 DATA_DIR = Path(os.environ.get('AUTOCATALOG_DATA', BASE_DIR / 'data'))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -39,7 +48,7 @@ def _clave_secreta():
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = _clave_secreta()
 
-# La app corre solo en la PC del dueño (localhost).
+# La app corre solo en la PC donde está instalada (localhost).
 DEBUG = True
 
 ALLOWED_HOSTS = ['localhost', '127.0.0.1']
@@ -54,6 +63,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'panel',
     'inventario',
     'catalogos',
     'respaldos',
@@ -64,7 +74,7 @@ MIDDLEWARE = [
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'panel.middleware.UsuarioLocalMiddleware',  # sin login: siempre entra el usuario local
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'respaldos.middleware.RespaldoDiarioMiddleware',
@@ -100,25 +110,6 @@ DATABASES = {
         'NAME': DATA_DIR / 'inventario.sqlite3',
     }
 }
-
-
-# Password validation
-# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
-
-AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
-]
 
 
 # Internationalization

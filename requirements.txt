@@ -1,6 +1,8 @@
-Django>=6.1,<6.2
-Pillow>=12.0
-# Verifica los catálogos generados
-PyMuPDF>=1.26
+Django==6.1.4
+Pillow==13.0.0
+# Verifica los catálogos generados y arregla los links del índice
+PyMuPDF==2.3
 # Imprime el catálogo a PDF con el Edge de Windows (o Chromium)
-playwright>=1.50
+playwright==1.66.1
+# La ventana de la aplicación (usa el WebView2 que trae Windows)
+pywebview==6.2.1
