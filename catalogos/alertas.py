@@ -1,13 +1,20 @@
-"""Qué cambió desde que se emitió un catálogo: el PDF es fijo, el inventario no."""
+"""Lo que hay que mirar: qué cambió desde que se emitió un catálogo (el PDF es fijo, el
+inventario no) y cómo están los backups."""
 
 from dataclasses import dataclass
 
 from django.db.models import Max
+from django.utils import timezone
 from django.utils.formats import number_format
 
 from inventario.models import Producto
+from respaldos import respaldo
+from respaldos.models import ConfiguracionRespaldos
 
 from .models import CatalogoGenerado, ItemCatalogo
+
+# Más días que esto sin backup y se avisa en rojo.
+DIAS_SIN_BACKUP_TOLERADOS = 2
 
 
 @dataclass
@@ -97,3 +104,29 @@ class EstadoCatalogo:
 
 def estado(catalogo):
     return EstadoCatalogo(catalogo, cambios(catalogo), productos_que_faltan(catalogo))
+
+
+def estado_backups():
+    configuracion = ConfiguracionRespaldos.obtener()
+    # Si eligió una carpeta y no existe, lo más probable es que el disco no esté
+    # conectado. La carpeta por defecto, en cambio, se crea con el primer backup.
+    accesible = configuracion.usa_carpeta_por_defecto or configuracion.carpeta_destino.exists()
+    try:
+        ultimo = respaldo.ultimo() if accesible else None
+    except OSError:
+        ultimo, accesible = None, False
+    dias = (timezone.localdate() - ultimo.fecha.date()).days if ultimo else None
+    if not accesible or ultimo is None or dias > DIAS_SIN_BACKUP_TOLERADOS:
+        color = "mal"
+    elif configuracion.usa_carpeta_por_defecto:
+        color = "ojo"
+    else:
+        color = "bien"
+    return {
+        "backup_ultimo": ultimo,
+        "backup_dias": dias,
+        "backup_accesible": accesible,
+        "backup_carpeta": configuracion.carpeta_destino,
+        "backup_carpeta_por_defecto": configuracion.usa_carpeta_por_defecto,
+        "color_backups": color,
+    }

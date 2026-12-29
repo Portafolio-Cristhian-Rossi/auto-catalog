@@ -1,3 +1,4 @@
+import logging
 import threading
 
 from django.contrib.staticfiles.handlers import StaticFilesHandler
@@ -14,6 +15,8 @@ class Servidor:
     def iniciar(self):
         self._http = ThreadedWSGIServer(("127.0.0.1", 0), WSGIRequestHandler)
         self._http.set_app(StaticFilesHandler(get_wsgi_application()))
+        # No registrar cada pedido (recién acá: armar la aplicación reconfigura el logging).
+        logging.getLogger("django.server").setLevel(logging.ERROR)
         threading.Thread(target=self._http.serve_forever, daemon=True).start()
         return f"http://127.0.0.1:{self._http.server_port}/"
 

@@ -276,7 +276,7 @@ class CatalogoGeneradoAdmin(admin.ModelAdmin):
             self.avisar_generado(request, nuevo)
         volver = request.POST.get("volver", "")
         if not url_has_allowed_host_and_scheme(volver, allowed_hosts={request.get_host()}):
-            volver = reverse("admin:catalogos_catalogogenerado_changelist")
+            volver = reverse("panel:catalogos")
         return HttpResponseRedirect(volver)
 
     def avisar_generado(self, request, obj):
@@ -312,7 +312,7 @@ class CatalogoGeneradoAdmin(admin.ModelAdmin):
             self.message_user(request, f"No se pudo generar el catálogo: {error}", messages.ERROR)
             return HttpResponseRedirect(request.path)
         self.avisar_generado(request, obj)
-        return HttpResponseRedirect(reverse("admin:catalogos_catalogogenerado_changelist"))
+        return HttpResponseRedirect(reverse("panel:catalogos"))
 
     def save_related(self, request, form, formsets, change):
         if not getattr(form.instance, "error_de_generacion", None):

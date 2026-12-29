@@ -1,0 +1,10 @@
+{% load static %}<!DOCTYPE html>
+<html>
+  <head><title>Cerrando…</title></head>
+  <body>
+    {# Los "+" del admin abren en un recuadro (panel.js), no en otra ventana. #}
+    <script>window.opener = window.opener || window.parent;</script>
+    <script id="django-admin-popup-response-constants" src="{% static "admin/js/popup_response.js" %}" data-popup-response="{{ popup_response_data }}"></script>
+    <script>if (window.parent !== window) window.parent.cerrarRecuadro();</script>
+  </body>
+</html>

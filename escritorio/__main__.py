@@ -82,7 +82,6 @@ def main():
     import django
 
     django.setup()
-    logging.getLogger("django.server").setLevel(logging.ERROR)
 
     if opciones.probar:
         probar()

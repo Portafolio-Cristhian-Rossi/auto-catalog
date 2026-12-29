@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{# El admin de Django dentro del mismo marco que las pantallas propias (panel/marco.html). #}
+{% block title %}{{ title }}{% endblock %}
+{% block dark-mode-vars %}{% endblock %}
+{% block blockbots %}{{ block.super }}
+<link rel="icon" href="{% static 'panel/icono.svg' %}">
+<link rel="stylesheet" href="{% static 'panel/panel.css' %}">
+<script src="{% static 'panel/panel.js' %}"></script>
+{% endblock %}
+{% block header %}{% include "panel/_menu.html" %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block messages %}{% if not is_popup %}{% include "panel/_avisos.html" %}{% endif %}{{ block.super }}{% endblock %}

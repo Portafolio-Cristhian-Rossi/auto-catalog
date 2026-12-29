@@ -1,0 +1,19 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}{{ negocio }}{% endblock %}</title>
+<link rel="icon" href="{% static 'panel/icono.svg' %}">
+<link rel="stylesheet" href="{% static 'panel/panel.css' %}">
+<script src="{% static 'panel/panel.js' %}" defer></script>
+</head>
+<body class="propia">
+{% block menu %}{% include "panel/_menu.html" %}{% endblock %}
+<main>
+{% include "panel/_avisos.html" %}
+{% for m in messages %}<p class="mensaje {{ m.tags }}" role="status">{{ m }}</p>{% endfor %}
+{% block contenido %}{% endblock %}
+</main>
+</body>
+</html>

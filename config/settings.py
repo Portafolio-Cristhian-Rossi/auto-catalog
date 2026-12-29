@@ -83,12 +83,15 @@ MIDDLEWARE = [
     'respaldos.middleware.RespaldoDiarioMiddleware',
 ]
 
+# Los "+" de los formularios se abren en un recuadro dentro de la misma pantalla.
+X_FRAME_OPTIONS = 'SAMEORIGIN'
+
 ROOT_URLCONF = 'config.urls'
 
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        # templates/ tiene prioridad sobre las apps: ahí se reemplaza la portada del panel.
+        # templates/ tiene prioridad sobre las apps: ahí se adapta el admin de Django al marco.
         'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
@@ -96,6 +99,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'panel.context_processors.marco',
             ],
         },
     },

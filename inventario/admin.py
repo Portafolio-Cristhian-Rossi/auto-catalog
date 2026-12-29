@@ -1,5 +1,11 @@
+from itertools import groupby
+
+from django import forms
 from django.contrib import admin
+from django.contrib.admin.utils import flatten_fieldsets
 from django.contrib.auth.models import Group, User
+from django.http import HttpResponseRedirect
+from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
 from .models import (
@@ -18,6 +24,7 @@ from .models import (
 admin.site.site_header = "AutoCatalog"
 admin.site.site_title = "AutoCatalog"
 admin.site.index_title = "Panel"
+admin.site.enable_nav_sidebar = False  # el menú es el del panel
 
 # No hay login: no hay usuarios para administrar.
 admin.site.unregister(User)
@@ -143,6 +150,26 @@ class GrupoVersionesAdmin(admin.ModelAdmin):
         return len(obj.versiones.all())
 
 
+class IteradorPorParte(forms.models.ModelChoiceIterator):
+    """Los tipos de pieza agrupados por parte de la bici."""
+
+    def __iter__(self):
+        if self.field.empty_label is not None:
+            yield ("", self.field.empty_label)
+        tipos = self.queryset.select_related("sistema").order_by(
+            "sistema__orden", "sistema__nombre", "orden", "nombre"
+        )
+        for sistema, grupo in groupby(tipos, key=lambda t: t.sistema):
+            yield (sistema.nombre, [self.choice(t) for t in grupo])
+
+
+class CampoTipoPieza(forms.ModelChoiceField):
+    iterator = IteradorPorParte
+
+    def label_from_instance(self, obj):
+        return obj.nombre
+
+
 @admin.register(Producto)
 class ProductoAdmin(admin.ModelAdmin):
     list_display = [
@@ -170,17 +197,17 @@ class ProductoAdmin(admin.ModelAdmin):
         ("grupo", admin.EmptyFieldListFilter),
     ]
     search_fields = ["codigo", "nombre", "vinetas", "grupo__nombre"]
-    autocomplete_fields = ["tipo_pieza", "marca", "grupo"]
+    autocomplete_fields = ["marca", "grupo"]
     filter_horizontal = ["etiquetas"]
     list_select_related = ["tipo_pieza__sistema", "marca", "grupo"]
     list_per_page = 50
     inlines = [FotoInline, ValorAtributoInline]
     fieldsets = [
-        (None, {"fields": ["codigo", "nombre", "marca", "tipo_pieza", "vinetas", "precio"]}),
-        ("Stock y estado", {"fields": ["en_stock", "estado", "fecha_alta"]}),
-        ("Organización", {"fields": ["etiquetas"]}),
+        # El primero está siempre a la vista; los demás, en "Más opciones".
+        (None, {"fields": ["nombre", ("codigo", "precio"), ("tipo_pieza", "en_stock"), "vinetas"]}),
+        ("Marca y estado", {"fields": ["marca", "estado", "fecha_alta", "etiquetas"]}),
         ("Ficha en el catálogo", {"fields": ["grupo", "version", "tamano_ficha"]}),
-        ("Revisión", {"fields": ["revisar", "nota_revision"], "classes": ["collapse"]}),
+        ("Revisión", {"fields": ["revisar", "nota_revision"]}),
     ]
     actions = ["marcar_sin_stock", "marcar_en_stock", "discontinuar", "reactivar", "marcar_revisado"]
 
@@ -189,7 +216,46 @@ class ProductoAdmin(admin.ModelAdmin):
 
     def get_form(self, request, obj=None, **kwargs):
         request._producto_en_edicion = obj
-        return super().get_form(request, obj, **kwargs)
+        # El precio se escribe y se muestra con coma.
+        return super().get_form(request, obj, **{"localized_fields": ["precio"], **kwargs})
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "tipo_pieza":
+            kwargs["form_class"] = CampoTipoPieza
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        campo = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "vinetas":
+            campo.label = "Características"
+            campo.help_text = "Una por línea."
+            campo.widget.attrs["rows"] = 4
+        if db_field.name == "tipo_pieza":
+            # Solo el "+": editar o borrar tipos se hace desde Configuración.
+            campo.widget.can_change_related = campo.widget.can_view_related = False
+            campo.widget.can_delete_related = False
+        return campo
+
+    def render_change_form(self, request, context, *args, **kwargs):
+        context["title"] = context["original"].nombre if context.get("original") else "Agregar producto"
+        context["subtitle"] = None
+        # Un error escondido en "Más opciones" no se vería: en ese caso va abierta.
+        a_la_vista = set(flatten_fieldsets(self.fieldsets[:1]))
+        errores = set(context["adminform"].form.errors) - a_la_vista - {"__all__"}
+        otros_inlines = context["inline_admin_formsets"][1:]
+        context["error_en_mas_opciones"] = bool(errores) or any(
+            f.formset.is_bound and not f.formset.is_valid() for f in otros_inlines
+        )
+        return super().render_change_form(request, context, *args, **kwargs)
+
+    def response_post_save_add(self, request, obj):
+        return HttpResponseRedirect(reverse("panel:productos"))
+
+    response_post_save_change = response_post_save_add
+
+    def response_delete(self, request, obj_display, obj_id):
+        super().response_delete(request, obj_display, obj_id)  # deja el mensaje
+        return HttpResponseRedirect(reverse("panel:productos"))
 
     @admin.display(description="")
     def foto(self, obj):

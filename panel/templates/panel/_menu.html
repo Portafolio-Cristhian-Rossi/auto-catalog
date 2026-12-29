@@ -1,0 +1,10 @@
+{% load static %}<nav class="menu-panel" aria-label="Principal">
+  <b>{{ negocio }}</b>
+  <a href="{% url 'panel:inicio' %}"{% if seccion == 'inicio' %} aria-current="page"{% endif %}>Inicio</a>
+  <a href="{% url 'panel:productos' %}"{% if seccion == 'productos' %} aria-current="page"{% endif %}>Productos{% with n=menu_sin_stock %} <span class="n" id="menu-sin-stock" title="sin stock"{% if not n %} hidden{% endif %}>{{ n }}</span>{% endwith %}</a>
+  <a href="{% url 'panel:catalogos' %}"{% if seccion == 'catalogos' %} aria-current="page"{% endif %}>Catálogos</a>
+  <a href="{% url 'admin:catalogos_disenocatalogo_change' 1 %}"{% if seccion == 'diseno' %} aria-current="page"{% endif %}>Diseño</a>
+  <a href="{% url 'panel:backups' %}"{% if seccion == 'backups' %} aria-current="page"{% endif %}>Backups</a>
+  <a href="{% url 'panel:configuracion' %}"{% if seccion == 'configuracion' %} aria-current="page"{% endif %}>Configuración</a>
+  <small>Versión {{ version }}</small>
+</nav>

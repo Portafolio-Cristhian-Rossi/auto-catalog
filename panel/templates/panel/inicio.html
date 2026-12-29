@@ -1,0 +1,49 @@
+{% extends "panel/marco.html" %}
+{% load static %}
+{% block contenido %}
+<header class="cabecera">
+  <h1>¿Qué necesitás?</h1>
+  <a class="boton" href="{% url 'admin:inventario_producto_add' %}">Agregar producto</a>
+  <a class="boton principal" href="{% url 'admin:catalogos_catalogogenerado_add' %}">Generar catálogo</a>
+</header>
+<div class="dos">
+  <section aria-label="Partes de la bici">
+    <div class="bici" style="aspect-ratio:{{ proporcion }}">
+      <img src="{{ bici }}" alt="">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {% for p in partes %}{% if p.punto and p.punto.parte_x is not None %}<line x1="{{ p.punto.parte_x|stringformat:'.2f' }}" y1="{{ p.punto.parte_y|stringformat:'.2f' }}" x2="{{ p.punto.etiqueta_x|stringformat:'.2f' }}" y2="{{ p.punto.etiqueta_y|stringformat:'.2f' }}"/>{% endif %}{% endfor %}
+      </svg>
+      {% for p in partes %}{% if p.punto %}
+      {% if p.punto.parte_x is not None %}<i style="left:{{ p.punto.parte_x|stringformat:'.2f' }}%;top:{{ p.punto.parte_y|stringformat:'.2f' }}%"></i>{% endif %}
+      <a class="parte" href="{% url 'panel:productos' %}?parte={{ p.pk }}" style="left:{{ p.punto.etiqueta_x|stringformat:'.2f' }}%;top:{{ p.punto.etiqueta_y|stringformat:'.2f' }}%">{{ p.nombre }}{% if p.sin_stock %} <em title="sin stock">{{ p.sin_stock }}</em>{% endif %}</a>
+      {% endif %}{% endfor %}
+    </div>
+    <p class="sin-punto">{% for p in partes %}{% if not p.punto %}<a class="parte" href="{% url 'panel:productos' %}?parte={{ p.pk }}">{{ p.nombre }}{% if p.sin_stock %} <em title="sin stock">{{ p.sin_stock }}</em>{% endif %}</a> {% endif %}{% endfor %}</p>
+    <p class="suave">Tocá una parte de la bici para ver sus productos. En rojo, cuántos no tienen stock.</p>
+  </section>
+  <div>
+    <section class="bloque">
+      <h2>Catálogos</h2>
+      {% for e in catalogos %}
+      <p><a href="{{ e.catalogo.archivo.url }}" target="_blank">{{ e.catalogo }}</a>
+      {% if e.desactualizado %}<span class="{% if e.graves %}mal{% else %}ojo{% endif %}">quedó viejo</span><br><span class="suave">{{ e.resumen }}.</span>{% else %}<span class="bien">al día</span>{% endif %}</p>
+      {% empty %}<p class="suave">Todavía no generaste ninguno.</p>{% endfor %}
+      <a class="boton" href="{% url 'panel:catalogos' %}">Ver catálogos</a>
+    </section>
+    <section class="bloque">
+      <h2>{% if total_sin_stock %}{{ total_sin_stock }} sin stock{% else %}Todo en stock{% endif %}</h2>
+      {% if total_sin_stock %}<p class="suave">{% for p in sin_stock %}{{ p.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if total_sin_stock > 4 %} y más{% endif %}</p>
+      <a class="boton" href="{% url 'panel:productos' %}?ver=sin-stock">Ver los que faltan</a>{% endif %}
+    </section>
+    {% if total_revisar %}<section class="bloque">
+      <h2>{{ total_revisar }} para revisar</h2>
+      <p class="suave">Productos con algún dato dudoso.</p>
+      <a class="boton" href="{% url 'panel:productos' %}?ver=revisar">Revisarlos</a>
+    </section>{% endif %}
+    <section class="bloque">
+      <h2>Backup</h2>
+      {% include "panel/_estado_backup.html" %}
+    </section>
+  </div>
+</div>
+{% endblock %}

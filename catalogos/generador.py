@@ -400,17 +400,17 @@ def imprimir_pdf(html, destino):
 
 
 def abrir_navegador(p, ErrorPlaywright):
-    try:
-        return p.chromium.launch(channel="msedge")
-    except ErrorPlaywright:
-        pass
-    try:
-        return p.chromium.launch()
-    except ErrorPlaywright as e:
-        raise ErrorDeGeneracion(
-            "No se encontró un navegador para imprimir el PDF. Instalá Microsoft Edge o "
-            "corré: .venv\\Scripts\\python -m playwright install chromium"
-        ) from e
+    """Edge (viene con Windows), Chrome o, en desarrollo, el Chromium de Playwright."""
+    error = None
+    for canal in ("msedge", "chrome", None):
+        try:
+            return p.chromium.launch(channel=canal)
+        except ErrorPlaywright as e:
+            error = e
+            logger.info("No se pudo abrir %s: %s", canal or "chromium", e)
+    raise ErrorDeGeneracion(
+        "No se encontró un navegador para imprimir el PDF. Instalá Microsoft Edge o Google Chrome."
+    ) from error
 
 
 def generar(catalogo):

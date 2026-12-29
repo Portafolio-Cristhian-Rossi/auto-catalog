@@ -30,6 +30,16 @@ def pedir_reinicio():
     return True
 
 
+def elegir_carpeta():
+    """El cuadro de Windows para elegir una carpeta. "" si se cancela o no hay ventana."""
+    if _ventana is None:
+        return ""
+    from webview import FileDialog
+
+    elegida = _ventana.create_file_dialog(FileDialog.FOLDER)
+    return elegida[0] if elegida else ""
+
+
 def preparar():
     """Deja la base lista. Es lo que hay que hacer antes de atender la primera pantalla."""
     from django.core.management import call_command

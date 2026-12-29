@@ -1,0 +1,4 @@
+{% if not backup_accesible %}<p class="mal">No se puede abrir la carpeta de backups ({{ backup_carpeta }}). ¿Está conectado el disco?</p>
+{% elif backup_ultimo %}<p class="{% if color_backups == 'mal' %}mal{% else %}bien{% endif %}">Último: {% if backup_dias == 0 %}hoy{% elif backup_dias == 1 %}ayer{% else %}hace {{ backup_dias }} días{% endif %} a las {{ backup_ultimo.fecha|date:"H:i" }}</p>
+{% else %}<p class="mal">Todavía no hay ninguno.</p>{% endif %}
+{% if backup_carpeta_por_defecto %}<p class="suave">Se guardan en esta misma PC. Conviene <a href="{% url 'panel:backups' %}">elegir una carpeta</a> de OneDrive o un disco externo.</p>{% endif %}
