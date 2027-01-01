@@ -88,7 +88,7 @@ class AperturaSeccionInline(admin.TabularInline):
 class DisenoCatalogoAdmin(admin.ModelAdmin):
     """Una sola pantalla: logo, portada por defecto e imagen de cada sección."""
 
-    fields = ["nombre_negocio", "logo", "logo_en_uso", "portada", "textos_sobre_imagenes", "bosquejo_del_indice"]
+    fields = ["nombre_negocio", "logo", "logo_en_uso", "whatsapp", "portada", "textos_sobre_imagenes", "bosquejo_del_indice"]
     readonly_fields = ["logo_en_uso", "bosquejo_del_indice"]
 
     def get_urls(self):

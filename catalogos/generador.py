@@ -24,7 +24,7 @@ from PIL import Image, ImageChops
 from inventario.models import Producto, TamanoFicha
 from respaldos import respaldo
 
-from . import bosquejo
+from . import bosquejo, whatsapp
 from .models import CatalogoGenerado, DisenoCatalogo, ItemCatalogo
 
 logger = logging.getLogger(__name__)
@@ -431,6 +431,9 @@ def generar(catalogo):
     }
     paginas, secciones = armar_paginas(catalogo, productos, aperturas)
     ahora = timezone.localtime(catalogo.generado)
+    if diseno.whatsapp:
+        for producto in productos:
+            producto.link_pedido = whatsapp.link_pedido(diseno.whatsapp, producto, ahora)
     html = render_to_string(
         "catalogos/catalogo.html",
         {
@@ -445,6 +448,7 @@ def generar(catalogo):
             "marcas": marcas_con_logo(paginas),
             "logo": logo_principal(diseno),
             "negocio": diseno.nombre_negocio,
+            "link_whatsapp": whatsapp.link_general(diseno.whatsapp, ahora) if diseno.whatsapp else "",
             "imagen_portada": imagen_de_pagina(catalogo.portada),
             "textos_sobre_imagenes": diseno.textos_sobre_imagenes,
             "bosquejo": bosquejo.para_pdf(diseno, secciones, imagen_de_pagina) if secciones else None,

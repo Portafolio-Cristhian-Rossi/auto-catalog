@@ -13,6 +13,7 @@
   --linea: #e2e2e2;
   --celeste: #bfe6fa;
   --fondo: #f5f5f3;
+  --whatsapp: #0b7a5b;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -167,6 +168,24 @@ a { color: inherit; text-decoration: none; }
   white-space: nowrap;
 }
 .ficha .precio.consultar { font-size: 9pt; padding: 1.6mm 2.8mm; }
+/* Botón que abre WhatsApp con el pedido escrito. Va por encima del velo de SIN STOCK. */
+.ficha .pedir {
+  position: relative;
+  z-index: 2;
+  background: var(--whatsapp);
+  border-radius: 2mm;
+  padding: 1.6mm 3.5mm;
+  font-size: 10pt;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+}
+.ficha .pedir.consultar { background: #fff; color: var(--whatsapp); box-shadow: inset 0 0 0 0.4mm var(--whatsapp); }
+/* Un código muy largo pasa a otro renglón en vez de empujar el botón afuera de la ficha. */
+.ficha .abajo .codigo { margin-right: auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.ficha .versiones .pedir-version { width: 1%; padding-left: 2mm; text-align: right; }
+.ficha .versiones .pedir { display: inline-block; padding: 0.8mm 2.5mm; font-size: 8pt; border-radius: 1.5mm; }
+.pie a.escribinos { color: var(--whatsapp); }
 .sello-nuevo {
   position: absolute;
   top: 0; left: 0;
@@ -193,7 +212,7 @@ a { color: inherit; text-decoration: none; }
   font-size: 10pt;
   font-weight: 800;
 }
-.ficha .versiones tr.version-sin-stock { opacity: 0.45; }
+.ficha .versiones tr.version-sin-stock td:not(.pedir-version) { opacity: 0.45; }
 .ficha .versiones .rotulo-sin-stock {
   display: inline-block;
   background: var(--negro);
@@ -506,7 +525,7 @@ a { color: inherit; text-decoration: none; }
     {% endfor %}
   </ol>
   <p class="ayuda">Tocá una parte de la bici o una sección para ir directo a ella. En cada página, "Índice" vuelve acá.</p>
-  <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span><span class="numero">{{ pagina.numero }}</span></div>
+  <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span>{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% elif pagina.tipo == "indice" %}
@@ -529,7 +548,7 @@ a { color: inherit; text-decoration: none; }
     {% endfor %}
   </ol>
   <p class="ayuda">Tocá una sección para ir directo a ella. En cada página, "Índice" vuelve acá.</p>
-  <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span><span class="numero">{{ pagina.numero }}</span></div>
+  <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span>{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% elif pagina.tipo == "apertura" and pagina.seccion.imagen %}
@@ -559,7 +578,7 @@ a { color: inherit; text-decoration: none; }
   <div class="imagen-seccion">
     {% for foto in pagina.seccion.fotos_portada %}<div><img src="{{ foto }}" alt=""></div>{% endfor %}
   </div>
-  <div class="pie"><a href="#indice">← Índice</a><span class="numero">{{ pagina.numero }}</span></div>
+  <div class="pie"><a href="#indice">← Índice</a>{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% else %}
@@ -593,6 +612,7 @@ a { color: inherit; text-decoration: none; }
             <td class="version">{{ v.version|default:v.nombre }}{% if not v.en_stock %}<span class="rotulo-sin-stock">SIN STOCK</span>{% endif %}</td>
             <td class="codigo-version"><b>{{ v.codigo }}</b></td>
             <td class="precio-version">{% if v.precio is not None %}<span>US$ {{ v.precio|floatformat:2 }}</span>{% else %}<span>Consultar</span>{% endif %}</td>
+            {% if v.link_pedido %}<td class="pedir-version">{% if v.link_pedido %}<a class="pedir{% if not v.en_stock %} consultar{% endif %}" href="{{ v.link_pedido }}">{% if v.en_stock %}Pedir{% else %}Consultar{% endif %}</a>{% endif %}</td>{% endif %}
           </tr>
           {% endfor %}
         </table>
@@ -600,6 +620,7 @@ a { color: inherit; text-decoration: none; }
       <div class="abajo">
         <span class="codigo">Código <b>{{ p.codigo }}</b></span>
         {% if p.precio is not None %}<span class="precio">US$ {{ p.precio|floatformat:2 }}</span>{% else %}<span class="precio consultar">Consultar</span>{% endif %}
+        {% if p.link_pedido %}<a class="pedir{% if not p.en_stock %} consultar{% endif %}" href="{{ p.link_pedido }}">{% if p.en_stock %}Pedir{% else %}Consultar{% endif %}</a>{% endif %}
       </div>
       {% endif %}
       {% if ficha.sin_stock %}<div class="banda-sin-stock">SIN STOCK</div>{% endif %}
@@ -609,6 +630,7 @@ a { color: inherit; text-decoration: none; }
   <div class="pie">
     {% if con_indice %}<a href="#indice">← Índice</a>{% else %}<span></span>{% endif %}
     <span>LOS PRECIOS INCLUYEN IVA</span>
+    {% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}
     <span class="numero">{{ pagina.numero }}</span>
   </div>
 </section>

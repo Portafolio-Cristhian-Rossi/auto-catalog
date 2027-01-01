@@ -3,11 +3,14 @@
 from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
 
 from inventario.models import Producto, Sistema
+
+from . import whatsapp
 
 # Un logotipo dejado a mano en data/media/ (por ejemplo, sacado de un catálogo anterior).
 # Se usa cuando no se subió un logo.
@@ -57,6 +60,15 @@ class DisenoCatalogo(models.Model):
             "el nombre."
         ),
     )
+    whatsapp = models.CharField(
+        "WhatsApp para pedidos",
+        max_length=30,
+        blank=True,
+        help_text=(
+            "Con código de país, por ejemplo +598 99 123 456. Agrega a cada producto un botón "
+            "que abre WhatsApp con el pedido escrito. Vacío, el catálogo sale sin botones."
+        ),
+    )
     portada = models.ForeignKey(
         Imagen,
         on_delete=models.SET_NULL,
@@ -95,6 +107,12 @@ class DisenoCatalogo(models.Model):
 
     def __str__(self):
         return "Diseño del catálogo"
+
+    def clean(self):
+        try:
+            self.whatsapp = whatsapp.limpiar_numero(self.whatsapp)
+        except ValidationError as e:
+            raise ValidationError({"whatsapp": e.messages}) from e
 
     def save(self, *args, **kwargs):
         self.pk = 1

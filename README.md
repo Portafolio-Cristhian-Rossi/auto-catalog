@@ -35,6 +35,9 @@ puede hacerlo, no actualiza. Al desinstalar quedan `data\` y `backups\`.
   los precios y el stock con los que salió, y avisa cuando quedó desactualizado.
 - **Diseño:** el nombre y el logo del negocio, la portada, la imagen de cada sección y el
   bosquejo de la bici del índice, que se acomoda arrastrando.
+- **Pedidos por WhatsApp:** con el número cargado en el diseño, cada producto del PDF lleva
+  un botón que abre WhatsApp con el pedido escrito: nombre, código, precio y fecha del
+  catálogo. Cada botón es un mensaje aparte; el PDF no junta varios productos.
 - **Backups:** uno por día, y antes de generar, importar, restaurar o actualizar. Cada uno
   es un `.zip` con la base, las fotos y los catálogos. Se conservan los de los últimos 2
   días, uno por día de la última semana y uno por semana del último mes.
