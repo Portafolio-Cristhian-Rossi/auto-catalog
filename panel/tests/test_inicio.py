@@ -16,7 +16,7 @@ class Inicio(PruebaPanel):
         self.assertContains(self.client.get("/"), "Eléctricas")
 
     def test_el_admin_usa_el_mismo_menu(self):
-        for url in ("/", "/admin/inventario/marca/", "/admin/catalogos/disenocatalogo/1/change/"):
+        for url in ("/", "/admin/inventario/marca/", "/diseno/"):
             self.assertContains(self.client.get(url), 'class="menu-panel"')
 
     def test_la_portada_del_admin_lleva_al_inicio(self):

@@ -1,7 +1,6 @@
 {% extends "panel/marco.html" %}
 {% block contenido %}
 <header class="cabecera"><h1>Configuración</h1></header>
-<article class="renglon"><div><h2><svg class="ic" aria-hidden="true"><use href="#ic-imagen"/></svg>Imágenes</h2><p class="suave">Las que se usan en la portada y en las secciones del catálogo.</p></div><a class="boton" href="{% url 'admin:catalogos_imagen_changelist' %}"><svg class="ic" aria-hidden="true"><use href="#ic-editar"/></svg>Editar imágenes</a></article>
 <article class="renglon"><div><h2><svg class="ic" aria-hidden="true"><use href="#ic-actualizar"/></svg>Versión {{ version }}</h2><p class="suave">Se actualiza sola. Es software libre con licencia AGPL-3.0: <a href="https://github.com/Portafolio-Cristhian-Rossi/auto-catalog" target="_blank">código y créditos</a>.</p></div>
   <form method="post" action="{% url 'panel:buscar_actualizacion' %}" data-ocupado="Buscando…">{% csrf_token %}<button class="boton"><svg class="ic" aria-hidden="true"><use href="#ic-buscar"/></svg>Buscar actualizaciones</button></form></article>
 {% endblock %}

@@ -1,4 +1,4 @@
-"""Lo común a Estructura e Inventario: guardar cada cambio al momento y deshacer el último.
+"""Lo común a las pantallas propias: guardar cada cambio al momento y deshacer el último.
 
 Cada pantalla tiene sus acciones: reciben lo que mandó el javascript y devuelven el aviso.
 La respuesta lleva cómo quedó todo, y la pantalla se vuelve a dibujar con eso.

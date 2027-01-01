@@ -37,8 +37,8 @@ puede hacerlo, no actualiza. Al desinstalar quedan `data\` y `backups\`.
   fichas) o *novedades* (lo dado de alta en los últimos 30 días). Cada catálogo guarda
   los precios y el stock con los que salió, y avisa cuando quedó desactualizado.
 - **Diseño:** el nombre y el logo del negocio, los colores, la letra, la distribución de los
-  recuadros, los sellos de nuevo y de sin stock, la portada y la imagen de cada sección, con
-  vista previa antes de guardar.
+  recuadros, los sellos de nuevo y de sin stock, la portada y la imagen de cada sección. Se
+  toca en la página lo que se quiere cambiar y se ve al momento cómo queda.
 - **Estructura:** la bici del índice, con un recuadro por sección que se agrega, se saca y
   se acomoda arrastrando, sobre uno de los dibujos incluidos o uno propio; las secciones
   con sus tipos de pieza; y las marcas con su logo.

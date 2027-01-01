@@ -1,4 +1,4 @@
-"""Una página del catálogo con el diseño que se está editando, sin guardar ni imprimir.
+"""Una página del catálogo con el diseño de ahora, para verla en la pantalla sin imprimir.
 
 Usa la misma plantilla que el PDF con una muestra de los productos, para que sea rápido.
 """
@@ -14,7 +14,7 @@ from django.utils.html import escape
 
 from inventario.models import GrupoVersiones, Producto, Sistema, TipoPieza
 
-from . import estilo, generador
+from . import generador
 from .models import CARPETA_BICIS, CARPETA_BICIS_URL, CatalogoGenerado
 
 PRODUCTOS_POR_SECCION = 6
@@ -43,8 +43,6 @@ def html(diseno, aperturas, pagina):
 
     contexto = generador.contexto(catalogo, diseno, paginas, secciones, muestra)
     contexto |= {"paginas": [elegida], "total_productos": todos.count()}
-    if diseno.logo and not diseno.logo._committed:
-        contexto["logo"] = estilo.uri_sin_guardar(diseno.logo)
     if diseno.whatsapp:
         generador.poner_links(diseno, [elegida], catalogo.generado)
     return _para_el_navegador(render_to_string("catalogos/catalogo.html", contexto))

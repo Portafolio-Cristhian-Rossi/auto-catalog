@@ -1,6 +1,6 @@
 "use strict";
 
-// Lo común a Estructura e Inventario: la pantalla se dibuja entera a partir de un "estado";
+// Lo común a las pantallas propias: la pantalla se dibuja entera a partir de un "estado";
 // cada cambio se manda al programa, que responde cómo quedó, y se vuelve a dibujar.
 
 // Los dibujos están en panel/_iconos.html.

@@ -12,7 +12,6 @@ from catalogos.models import CatalogoGenerado, DisenoCatalogo
 from inventario.models import GrupoVersiones
 from panel.tests.base import PruebaPanel, crear_producto
 
-from .base import datos_del_diseno
 
 NUMERO = "59899123456"
 
@@ -100,13 +99,12 @@ class Catalogo(PruebaPanel):
 
 class Configuracion(PruebaPanel):
     def guardar(self, numero):
-        datos = datos_del_diseno(whatsapp=numero)
-        return self.client.post("/admin/catalogos/disenocatalogo/1/change/", datos, follow=True)
+        return self.client.post("/diseno/cambiar/guardar/", {"whatsapp": numero})
 
     def test_se_guarda_limpio(self):
         self.guardar("+598 99 123 456")
         self.assertEqual(DisenoCatalogo.obtener().whatsapp, NUMERO)
 
     def test_un_numero_sin_codigo_de_pais_avisa_y_no_se_guarda(self):
-        self.assertContains(self.guardar("099 123 456"), "Falta el código de país")
+        self.assertIn("Falta el código de país", self.guardar("099 123 456").json()["error"])
         self.assertEqual(DisenoCatalogo.obtener().whatsapp, "")

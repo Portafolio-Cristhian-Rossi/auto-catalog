@@ -4,8 +4,6 @@ Con los valores por defecto sale el catálogo de siempre. La maquetación (6 fic
 página) no cambia: solo cómo se ve cada ficha.
 """
 
-import base64
-import mimetypes
 from pathlib import Path
 
 from django.utils.safestring import mark_safe
@@ -39,19 +37,11 @@ def texto_sobre(color):
 
 
 def _uri(archivo):
-    """Dirección de una imagen subida; si todavía no se guardó (vista previa), va adentro."""
+    """Dirección de una imagen subida."""
     if not archivo:
         return ""
-    if not archivo._committed:
-        return uri_sin_guardar(archivo)
     ruta = Path(archivo.path)
     return ruta.as_uri() if ruta.exists() else ""
-
-
-def uri_sin_guardar(archivo):
-    archivo.seek(0)
-    tipo = mimetypes.guess_type(archivo.name)[0] or "image/png"
-    return f"data:{tipo};base64,{base64.b64encode(archivo.read()).decode()}"
 
 
 def para_plantilla(diseno):

@@ -15,7 +15,8 @@ class Iconos(SimpleTestCase):
         self.assertEqual(len(hay), len(set(hay)))
         # Los que se eligen con una variable: los pasos del menú, las flechas y los avisos.
         usados = {"estructura", "diseno", "producto", "arriba", "abajo", "deshacer", "codigo", "tipo", "marca", "fecha",
-                  "nombre", "caracteristicas", "precio", "completar", "recuadro"}
+                  "nombre", "caracteristicas", "precio", "completar", "recuadro", "imagen", "parte", "negocio",
+                  "color", "nuevo", "sin-stock", "whatsapp"}
         archivos = [*(base / "panel/templates").rglob("*.html"), *(base / "templates").rglob("*.html"),
                     *(base / "panel/static").rglob("*.js")]
         for archivo in archivos:

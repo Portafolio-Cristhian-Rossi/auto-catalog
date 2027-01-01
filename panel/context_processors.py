@@ -11,7 +11,7 @@ VOLVER = {
     "marca": ("panel:estructura_marcas", "panel:estructura_marcas"),
     "sistema": ("panel:estructura_partes", "panel:estructura_partes"),
     "tipopieza": ("panel:estructura_partes", "panel:estructura_partes"),
-    "imagen": ("panel:configuracion", "admin:catalogos_imagen_changelist"),
+    "imagen": ("panel:diseno", "panel:diseno"),
     "etiqueta": ("panel:configuracion", "admin:inventario_etiqueta_changelist"),
 }
 
@@ -20,7 +20,8 @@ SECCIONES = [
     ("/productos/", "productos"),
     ("/admin/catalogos/catalogogenerado/", "catalogos"),
     ("/catalogos/", "catalogos"),
-    ("/admin/catalogos/disenocatalogo/", "diseno"),
+    ("/diseno/", "diseno"),
+    ("/admin/catalogos/imagen/", "diseno"),
     ("/estructura/", "estructura"),
     ("/admin/inventario/tipopieza/", "estructura"),
     ("/admin/inventario/sistema/", "estructura"),
@@ -44,8 +45,7 @@ def pasos():
             "falta": "" if TipoPieza.objects.exists() else "agregar partes con sus tipos de pieza",
         },
         {
-            "clave": "diseno", "icono": "diseno", "nombre": "Diseño",
-            "url": reverse("admin:catalogos_disenocatalogo_change", args=[1]),
+            "clave": "diseno", "icono": "diseno", "nombre": "Diseño", "url": reverse("panel:diseno"),
             "falta": "poner el nombre o el logo del negocio" if sin_identidad else "",
         },
         {
@@ -65,8 +65,6 @@ def volver(request):
     modelo, _, pantalla = resto.rpartition("_")
     if pantalla in ("delete", "history"):
         return reverse(f"admin:{app}_{modelo}_change", args=[pk])
-    if modelo == "disenocatalogo":
-        return ""
     lista, ficha = VOLVER.get(modelo, ("panel:inicio", "panel:inicio"))
     url = reverse(lista if pantalla == "changelist" else ficha)
     if modelo == "tipopieza" and pk:

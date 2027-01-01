@@ -1,16 +1,14 @@
 from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse, HttpResponseNotAllowed, HttpResponseNotFound, HttpResponseRedirect
+from django.http import HttpResponseNotAllowed, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
 
-from inventario.models import Sistema
-
-from . import alertas, vista_previa
+from . import alertas
 from .generador import ErrorDeGeneracion, generar
 from .models import AperturaSeccion, CatalogoGenerado, DisenoCatalogo, Imagen, ItemCatalogo
 from .widgets import SelectorDeImagen
@@ -52,175 +50,6 @@ class ImagenAdmin(admin.ModelAdmin):
             usos.append("portada por defecto")
         usos += [f"sección {a.sistema}" for a in AperturaSeccion.objects.filter(imagen=obj).select_related("sistema")]
         return ", ".join(usos) or "—"
-
-
-class AperturaSeccionInline(admin.TabularInline):
-    model = AperturaSeccion
-    classes = ["collapse"]
-    fields = ["sistema", "imagen", "vista_previa"]
-    readonly_fields = ["vista_previa"]
-    extra = 0
-
-    @admin.display(description="")
-    def vista_previa(self, obj):
-        return _miniatura(obj.imagen.imagen if obj.pk else None, 70)
-
-    def formfield_for_dbfield(self, db_field, request, **kwargs):
-        campo = super().formfield_for_dbfield(db_field, request, **kwargs)
-        # Sin los íconos de editar/ver al lado de cada lista; en la imagen queda el "+"
-        # para subir una nueva sin salir de la pantalla. (Los íconos los agrega el admin
-        # al final, por eso se ajustan acá y no en formfield_for_foreignkey.)
-        if db_field.name in ("sistema", "imagen"):
-            widget = campo.widget
-            widget.can_change_related = widget.can_view_related = widget.can_delete_related = False
-            widget.can_add_related = db_field.name == "imagen"
-        return campo
-
-    def get_extra(self, request, obj=None, **kwargs):
-        # Una fila vacía por cada sección que todavía no tiene imagen.
-        con_imagen = obj.aperturas.count() if obj else 0
-        return max(Sistema.objects.count() - con_imagen, 0)
-
-    def get_max_num(self, request, obj=None, **kwargs):
-        return Sistema.objects.count()
-
-
-@admin.register(DisenoCatalogo)
-class DisenoCatalogoAdmin(admin.ModelAdmin):
-    """Una sola pantalla: logo, portada por defecto e imagen de cada sección."""
-
-    # La clase "ver-…" dice qué página mostrar en la vista previa al tocar ese grupo.
-    fieldsets = [
-        ("Negocio", {"fields": ["nombre_negocio", "logo", "logo_en_uso", "whatsapp"]}),
-        ("Colores", {
-            "classes": ["collapse"],
-            "fields": [("color_principal", "color_precio"), ("color_fondo", "color_whatsapp")],
-        }),
-        ("Recuadros de los productos", {
-            "classes": ["collapse", "ver-productos"],
-            "fields": [("letra", "tamano_letra"), "distribucion", ("borde", "esquinas")],
-        }),
-        ("Sello de producto nuevo", {
-            "classes": ["collapse", "ver-productos"],
-            "fields": [("nuevo_texto", "nuevo_color"), ("nuevo_forma", "nuevo_esquina"), "nuevo_imagen"],
-        }),
-        ("Aviso de sin stock", {
-            "classes": ["collapse", "ver-productos"],
-            "fields": [
-                ("sin_stock_texto", "sin_stock_color"), ("sin_stock_forma", "sin_stock_esquina"),
-                "sin_stock_imagen",
-            ],
-        }),
-        ("Portada", {
-            "classes": ["collapse", "ver-portada"], "fields": ["portada", "textos_sobre_imagenes"],
-        }),
-        ("Índice", {"classes": ["collapse", "ver-indice"], "fields": ["indice_con_bosquejo", "recuadros_de_la_bici"]}),
-    ]
-    # Lo que "Volver al aspecto original" repone.
-    ASPECTO = [
-        "color_principal", "color_precio", "color_fondo", "color_whatsapp", "letra", "tamano_letra",
-        "distribucion", "borde", "esquinas", "nuevo_texto", "nuevo_color", "nuevo_forma",
-        "nuevo_esquina", "sin_stock_texto", "sin_stock_color", "sin_stock_forma", "sin_stock_esquina",
-    ]
-    readonly_fields = ["logo_en_uso", "recuadros_de_la_bici"]
-
-    def get_urls(self):
-        return [
-            path(
-                "vista-previa/",
-                self.admin_site.admin_view(self.vista_previa),
-                name="catalogos_vista_previa",
-            ),
-        ] + super().get_urls()
-
-    def vista_previa(self, request):
-        """Una página del catálogo con lo que hay en el formulario, sin guardarlo.
-
-        Lo que esté a medio escribir o mal se ignora: se ve con el valor guardado.
-        """
-        if request.method != "POST":
-            return HttpResponseNotAllowed(["POST"])
-        diseno = DisenoCatalogo.obtener()
-        aperturas = {a.sistema_id: a.imagen for a in diseno.aperturas.select_related("imagen")}
-        form = self.get_form(request, diseno, change=True)(request.POST, request.FILES, instance=diseno)
-        if not form.is_valid():
-            guardado = DisenoCatalogo.obtener()
-            for campo in form.errors:
-                if campo in form.fields:
-                    setattr(diseno, campo, getattr(guardado, campo))
-        for formset in self._create_formsets(request, diseno, change=True)[0]:
-            if formset.is_valid():
-                aperturas = {
-                    d["sistema"].pk: d["imagen"]
-                    for d in (f.cleaned_data for f in formset.forms)
-                    if d.get("sistema") and d.get("imagen") and not d.get("DELETE")
-                }
-        pagina = request.POST.get("pagina", "")
-        if pagina.startswith("seccion-"):
-            numero = pagina.removeprefix("seccion-")
-            if not numero.isdecimal() or not Sistema.objects.filter(pk=numero).exists():
-                return HttpResponseNotFound()
-        return HttpResponse(vista_previa.html(diseno, aperturas, pagina))
-
-    def formfield_for_dbfield(self, db_field, request, **kwargs):
-        campo = super().formfield_for_dbfield(db_field, request, **kwargs)
-        if db_field.name in self.ASPECTO:
-            campo.widget.attrs["data-original"] = db_field.default
-        return campo
-
-    @admin.display(description="el dibujo y sus recuadros")
-    def recuadros_de_la_bici(self, obj):
-        return format_html('Se acomodan en <a href="{}">Estructura</a>.', reverse("panel:estructura"))
-
-    inlines = [AperturaSeccionInline]
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    def changelist_view(self, request, extra_context=None):
-        diseno = DisenoCatalogo.obtener()
-        return HttpResponseRedirect(
-            reverse("admin:catalogos_disenocatalogo_change", args=[diseno.pk])
-        )
-
-    def change_view(self, request, object_id, form_url="", extra_context=None):
-        DisenoCatalogo.obtener()  # por si todavía no existe la fila
-        extra_context = {
-            **(extra_context or {}),
-            "title": "Diseño del catálogo",
-            "partes": Sistema.objects.all(),
-            "show_save_and_continue": False,
-            "show_save_and_add_another": False,
-        }
-        return super().change_view(request, "1", form_url, extra_context)
-
-    def response_change(self, request, obj):
-        self.message_user(request, "Diseño guardado. Se usa a partir del próximo catálogo que generes.")
-        return HttpResponseRedirect(request.path)
-
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == "portada":
-            kwargs = _campo_de_imagen(db_field, kwargs)
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
-
-    @admin.display(description="logo que se está usando")
-    def logo_en_uso(self, obj):
-        if obj.logo:
-            origen = "el logo subido"
-            url = obj.logo.url
-        elif obj.ruta_logo:
-            origen = "el logotipo que está en la carpeta de datos (porque no hay uno subido)"
-            url = f"{settings.MEDIA_URL}identidad/{obj.ruta_logo.name}"
-        else:
-            return f"Ninguno: el catálogo escribe “{obj.nombre_negocio}” en letra común."
-        return format_html(
-            '<img src="{}" style="height:48px;background:#fff;padding:6px;border:1px solid #ddd">'
-            '<br><span style="color:var(--body-quiet-color)">Es {}.</span>',
-            url, origen,
-        )
 
 
 class ItemInline(admin.TabularInline):

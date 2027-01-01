@@ -8,14 +8,10 @@ from django.utils import timezone
 from PIL import Image as ImagenPIL
 
 from catalogos import estilo, generador
-from catalogos.models import CatalogoGenerado, DisenoCatalogo, Imagen
+from catalogos.models import AperturaSeccion, CatalogoGenerado, DisenoCatalogo, Imagen
 from inventario.models import GrupoVersiones, Producto, Sistema
 from panel.tests.base import PruebaPanel, crear_producto
 
-from .base import datos_del_diseno
-
-CAMBIO = "/admin/catalogos/disenocatalogo/1/change/"
-VISTA = "/admin/catalogos/disenocatalogo/vista-previa/"
 
 
 def png(nombre="sello.png"):
@@ -34,16 +30,18 @@ class Contraste(SimpleTestCase):
 
 class VistaPrevia(PruebaPanel):
     def ver(self, pagina="productos", **cambios):
-        r = self.client.post(VISTA, datos_del_diseno(**cambios) | {"pagina": pagina})
+        if cambios:
+            DisenoCatalogo.obtener()
+            DisenoCatalogo.objects.update(**cambios)
+        r = self.client.get("/diseno/hoja/", {"pagina": pagina})
         self.assertEqual(r.status_code, 200)
         return r.content.decode()
 
-    def test_muestra_lo_elegido_sin_guardarlo(self):
+    def test_muestra_lo_guardado(self):
         html = self.ver(color_principal="#123456", distribucion="arriba", nuevo_texto="RECIÉN",
                         sin_stock_texto="AGOTADO", letra="georgia")
         for texto in ("--principal: #123456", "foto-arriba", ">RECIÉN<", ">AGOTADO<", "--letra: Georgia, serif"):
             self.assertIn(texto, html)
-        self.assertEqual(DisenoCatalogo.obtener().color_principal, "#d62828")
 
     def test_siempre_hay_un_nuevo_y_un_sin_stock(self):
         vacia = self.ver()
@@ -71,37 +69,29 @@ class VistaPrevia(PruebaPanel):
 
     def test_una_seccion_que_no_existe(self):
         for pagina in ("seccion-9999", "seccion-x"):
-            r = self.client.post(VISTA, datos_del_diseno() | {"pagina": pagina})
-            self.assertEqual(r.status_code, 404)
-        self.assertEqual(self.client.get(VISTA).status_code, 405)
+            self.assertEqual(self.client.get("/diseno/hoja/", {"pagina": pagina}).status_code, 404)
 
-    def test_portada_y_seccion_elegidas_sin_guardar(self):
+    def test_portada_seccion_y_sello_con_imagen(self):
         imagen = Imagen.objects.create(nombre="Foto", imagen=png("portada.png"))
         ruedas = Sistema.objects.get(nombre="Ruedas")
-        self.assertIn("portada con-imagen", self.ver("portada", portada=imagen.pk))
-        html = self.ver(f"seccion-{ruedas.pk}", **{
-            "aperturas-TOTAL_FORMS": "1", "aperturas-0-sistema": ruedas.pk, "aperturas-0-imagen": imagen.pk,
-        })
+        AperturaSeccion.objects.create(diseno=DisenoCatalogo.obtener(), sistema=ruedas, imagen=imagen)
+        self.assertIn("portada con-imagen", self.ver("portada", portada=imagen))
+        html = self.ver(f"seccion-{ruedas.pk}")
         self.assertIn("apertura con-imagen", html)
         self.assertIn('src="/media/cache_pdf/', html)
-
-    def test_imagen_propia_recien_elegida(self):
-        html = self.ver(nuevo_imagen=png())
-        self.assertIn("data:image/png;base64,", html)
+        diseno = DisenoCatalogo.obtener()
+        diseno.nuevo_imagen = png()
+        diseno.save()
+        html = self.ver()
         self.assertIn("sello nuevo ai con-dibujo", html)
-        self.assertFalse(DisenoCatalogo.obtener().nuevo_imagen)
-
-    def test_lo_que_esta_mal_escrito_no_rompe(self):
-        html = self.ver(whatsapp="099", color_precio="rojo;}", nuevo_texto="")
-        self.assertIn("--precio: #bfe6fa", html)
-        self.assertNotIn("rojo;}", html)
+        self.assertIn("/media/identidad/", html)
 
 
-class Guardar(PruebaPanel):
+class EnElPdf(PruebaPanel):
     def test_lo_guardado_llega_al_pdf(self):
-        r = self.client.post(CAMBIO, datos_del_diseno(
-            color_fondo="#102030", sin_stock_forma="etiqueta", sin_stock_imagen=png()), follow=True)
-        self.assertContains(r, "Diseño guardado")
+        diseno = DisenoCatalogo.obtener()
+        diseno.color_fondo, diseno.sin_stock_forma, diseno.sin_stock_imagen = "#102030", "etiqueta", png()
+        diseno.save()
         crear_producto(en_stock=False)
         with (
             mock.patch.object(generador.respaldo, "hacer_backup"),
@@ -113,10 +103,6 @@ class Guardar(PruebaPanel):
         self.assertIn("--fondo-pagina: #102030", html)
         self.assertIn("--texto-pagina: #ffffff", html)
         self.assertRegex(html, r"sello agotado bi con-dibujo\" style=\"background-image:url\('file:///")
-
-    def test_un_color_invalido_no_se_guarda(self):
-        self.client.post(CAMBIO, datos_del_diseno(color_precio="red"))
-        self.assertEqual(DisenoCatalogo.obtener().color_precio, "#bfe6fa")
 
     def test_sin_stock_le_gana_al_nuevo_en_la_misma_esquina(self):
         d = DisenoCatalogo(sin_stock_forma="etiqueta", sin_stock_esquina="ai")

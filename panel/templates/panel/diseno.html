@@ -1,0 +1,23 @@
+{% extends "panel/marco.html" %}
+{% load static %}
+{% block contenido %}
+<header class="cabecera"><h1>Diseño</h1>
+  <span class="bien guardado" id="guardado" role="status"></span>
+  <button class="boton" id="deshacer"><svg class="ic" aria-hidden="true"><use href="#ic-deshacer"/></svg>Deshacer</button>
+  <button class="icono" id="original"><svg class="ic" aria-hidden="true"><use href="#ic-actualizar"/></svg>Volver al aspecto original</button>
+</header>
+<nav class="solapas" aria-label="Páginas del catálogo">
+  <a href="#productos"><svg class="ic" aria-hidden="true"><use href="#ic-producto"/></svg>Productos</a>
+  <a href="#portada"><svg class="ic" aria-hidden="true"><use href="#ic-portada"/></svg>Portada</a>
+  <a href="#indice"><svg class="ic" aria-hidden="true"><use href="#ic-indice"/></svg>Índice</a>
+  <a href="#secciones"><svg class="ic" aria-hidden="true"><use href="#ic-parte"/></svg>Secciones</a>
+</nav>
+{% csrf_token %}
+<div class="diseno" id="diseno" data-accion="{% url 'panel:diseno_accion' 'ACCION' %}" data-hoja="{% url 'panel:diseno_hoja' %}" data-estructura="{% url 'panel:estructura' %}">
+  <div class="mesa"><p class="pista" id="pista"></p><div class="hoja" id="hoja"></div></div>
+  <aside class="opciones-diseno" id="opciones" aria-label="Opciones"></aside>
+</div>
+{{ estado|json_script:"estado" }}
+<script src="{% static 'panel/pantalla.js' %}" defer></script>
+<script src="{% static 'panel/diseno.js' %}" defer></script>
+{% endblock %}

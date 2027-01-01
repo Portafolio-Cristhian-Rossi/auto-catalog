@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import estructura, productos, views
+from . import diseno, estructura, productos, views
 
 app_name = "panel"
 urlpatterns = [
@@ -16,6 +16,9 @@ urlpatterns = [
     path("backups/<str:nombre>/restaurar/", views.restaurar, name="restaurar"),
     path("backups/<str:nombre>/descargar/", views.descargar_backup, name="descargar_backup"),
     path("configuracion/", views.configuracion, name="configuracion"),
+    path("diseno/", diseno.pantalla, name="diseno"),
+    path("diseno/hoja/", diseno.hoja, name="diseno_hoja"),
+    path("diseno/<slug:cual>/guardar/", diseno.accion, name="diseno_accion"),
     path("estructura/", estructura.pantalla, {"cual": "bici"}, name="estructura"),
     path("estructura/partes/", estructura.pantalla, {"cual": "partes"}, name="estructura_partes"),
     path("estructura/marcas/", estructura.pantalla, {"cual": "marcas"}, name="estructura_marcas"),
