@@ -39,6 +39,13 @@ foto = Path(settings.MEDIA_ROOT) / "productos" / "foto.txt"
 """
 
 
+# Una base de antes de los dibujos de la bici, con sus recuadros.
+VERSION_VIEJA = """
+for app in ("inventario", "respaldos", "sessions", "admin"): call_command("migrate", app, verbosity=0)
+call_command("migrate", "catalogos", "0004", verbosity=0)
+"""
+
+
 class Restaurar(SimpleTestCase):
     def correr(self, codigo, preparar="call_command('migrate', verbosity=0)\n"):
         with tempfile.TemporaryDirectory() as tmp:
@@ -98,7 +105,6 @@ assert codigos() == ["A"] and foto.read_text() == "vieja"
 
     def test_backup_viejo_se_migra_y_conserva_la_carpeta_elegida(self):
         self.correr("""
-call_command("migrate", "catalogos", "0004", verbosity=0)
 crear("A"); backup = respaldo.hacer_backup("manual")
 call_command("migrate", verbosity=0)
 otra = Path(settings.DATA_DIR) / "otra"
@@ -108,17 +114,21 @@ r = restaurar(backup.ruta)
 assert r.ok and str(otra) in r.texto, r.texto
 from catalogos.models import DisenoCatalogo
 assert codigos() == ["A"] and DisenoCatalogo.obtener().nombre_negocio
+assert DisenoCatalogo.obtener().dibujo.puntos.exists()
 assert ConfiguracionRespaldos.obtener().carpeta == str(otra)
 assert [b.motivo for b in respaldo.listar()] == ["antes-de-restaurar"]
-""")
+""", preparar=VERSION_VIEJA)
 
     def test_al_abrir_una_version_nueva_se_respalda_antes_de_migrar(self):
         self.correr("""
-ventana.preparar()
-assert "antes-de-actualizar" not in [b.motivo for b in respaldo.listar()]
-call_command("migrate", "catalogos", "0004", verbosity=0)
 ventana.preparar(); ventana.preparar()
 assert [b.motivo for b in respaldo.listar()].count("antes-de-actualizar") == 1
+""", preparar=VERSION_VIEJA)
+
+    def test_la_primera_vez_no_hay_nada_que_respaldar(self):
+        self.correr("""
+ventana.preparar()
+assert "antes-de-actualizar" not in [b.motivo for b in respaldo.listar()]
 """, preparar="")
 
 
