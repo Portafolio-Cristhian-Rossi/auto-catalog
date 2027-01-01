@@ -144,3 +144,45 @@ body:not(.propia) fieldset.module, body:not(.propia) .inline-group fieldset.modu
 .model-producto .inline-group { margin-bottom: 10px; }
 .model-producto .inline-group td.original p { display: none; }
 .model-producto .inline-group tr.has_original td { padding-top: 8px; }
+
+/* Partes de la bici */
+.partes { margin-top: 18px; max-width: 860px; }
+.grupo-parte { border: 1px solid var(--linea); border-radius: 8px; margin-bottom: 14px; background: #fff; }
+.fila-parte, .fila-hijo { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 8px; }
+.fila-parte { background: var(--cielo-claro); border-radius: 8px 8px 0 0; }
+.hijos { min-height: 10px; margin-left: 34px; border-left: 2px solid var(--linea); }
+.fila-hijo { border-bottom: 1px solid var(--linea); background: #fff; }
+.manija { border: 0; background: none; cursor: grab; font-size: 20px; line-height: 1; padding: 4px 6px; color: var(--gris); touch-action: none; }
+.propia .nombre-parte { flex: 1; min-width: 120px; border: 1px solid transparent; border-radius: 5px; padding: 5px 8px; background: transparent; text-overflow: ellipsis; }
+.propia .fila-parte .nombre-parte { font: 600 18px var(--letra-titulos); }
+.propia .nombre-parte:hover { border-color: #8b9499; }
+.propia .nombre-parte:focus { border-color: #8b9499; background: #fff; }
+.propia .quitar { border: 0; background: none; color: var(--rojo-oscuro); cursor: pointer; padding: 4px; }
+.quitar:hover { text-decoration: underline; }
+.agregar-parte { display: flex; gap: 10px; padding: 10px 14px 12px 44px; }
+.agregar-parte.nueva { max-width: 860px; padding: 4px 0 0; }
+.agregar-parte input[name=nombre] { flex: 1; max-width: 340px; padding: 7px 11px; border: 1px solid #8b9499; border-radius: 5px; }
+.agregar-parte .boton { padding: 7px 14px; }
+.moviendo { opacity: .6; outline: 2px solid #2b8fc7; }
+.moviendo-partes .hijos, .moviendo-partes .agregar-parte { display: none; }
+
+/* Diseño del catálogo con la vista previa al lado */
+.con-vista { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); gap: 28px; align-items: start; }
+.vista-previa { position: sticky; top: 0; }
+/* Entra entera en la ventana: se limita por el alto. */
+.vista-previa .hoja { position: relative; width: min(100%, calc((100vh - 190px) * 210 / 297)); aspect-ratio: 210 / 297; overflow: hidden; border: 1px solid #b9c2c7; box-shadow: 0 2px 12px rgb(0 0 0 / .12); background: #fff; }
+.vista-previa iframe { position: absolute; top: 0; left: 0; width: 794px; height: 1123px; border: 0; transform: scale(var(--zoom, .5)); transform-origin: 0 0; pointer-events: none; visibility: hidden; }
+.vista-previa iframe.lista { visibility: visible; }
+.vista-previa p { margin: 0 0 10px; }
+.vista-previa .hoja + p { margin-top: 10px; }
+.vista-previa label { font-weight: 600; margin-right: 8px; }
+.vista-previa select { height: 36px; border-radius: 5px; max-width: 70%; }
+.model-disenocatalogo input[type=color] { width: 74px; padding: 3px; cursor: pointer; }
+.model-disenocatalogo .form-multiline { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 18px; }
+.model-disenocatalogo .form-row .flex-container { flex-direction: column; }
+.model-disenocatalogo .form-row input[type=text] { max-width: 100%; }
+.model-disenocatalogo #content fieldset details > summary, .model-disenocatalogo #content .inline-group details > summary { cursor: pointer; }
+@media (max-width: 900px) { .con-vista { grid-template-columns: 1fr; } .vista-previa { position: static; order: -1; } }
+.model-disenocatalogo #content details > summary { background: var(--cielo-claro); color: var(--negro); border-radius: 6px; padding: 10px 14px; }
+.model-disenocatalogo #content details > summary :is(h2, h3) { color: var(--negro); background: none; padding: 0; font: 600 17px/1.3 var(--letra-titulos); display: inline; }
+.model-disenocatalogo fieldset.module { margin-bottom: 10px; }

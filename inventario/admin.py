@@ -66,6 +66,9 @@ class TipoPiezaAdmin(admin.ModelAdmin):
     search_fields = ["nombre", "sistema__nombre"]
     inlines = [AtributoInline]
 
+    def response_post_save_change(self, request, obj):
+        return HttpResponseRedirect(f"{reverse('panel:partes')}#parte-{obj.sistema_id}")
+
 
 @admin.register(Marca)
 class MarcaAdmin(admin.ModelAdmin):

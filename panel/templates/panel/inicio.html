@@ -19,7 +19,7 @@
       {% endif %}{% endfor %}
     </div>
     <p class="sin-punto">{% for p in partes %}{% if not p.punto %}<a class="parte" href="{% url 'panel:productos' %}?parte={{ p.pk }}">{{ p.nombre }}{% if p.sin_stock %} <em title="sin stock">{{ p.sin_stock }}</em>{% endif %}</a> {% endif %}{% endfor %}</p>
-    <p class="suave">Tocá una parte de la bici para ver sus productos. En rojo, cuántos no tienen stock.</p>
+    <p class="suave">Tocá una parte de la bici para ver sus productos. En rojo, cuántos no tienen stock. <a href="{% url 'panel:partes' %}">Editar las partes</a></p>
   </section>
   <div>
     <section class="bloque">

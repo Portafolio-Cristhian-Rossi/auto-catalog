@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponseNotAllowed, HttpResponseRedirect
+from django.http import HttpResponse, HttpResponseNotAllowed, HttpResponseNotFound, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
@@ -10,7 +10,7 @@ from django.utils.safestring import mark_safe
 
 from inventario.models import Sistema
 
-from . import alertas, editor_bosquejo
+from . import alertas, editor_bosquejo, vista_previa
 from .generador import ErrorDeGeneracion, generar
 from .models import AperturaSeccion, CatalogoGenerado, DisenoCatalogo, Imagen, ItemCatalogo
 from .widgets import SelectorDeImagen
@@ -56,6 +56,7 @@ class ImagenAdmin(admin.ModelAdmin):
 
 class AperturaSeccionInline(admin.TabularInline):
     model = AperturaSeccion
+    classes = ["collapse"]
     fields = ["sistema", "imagen", "vista_previa"]
     readonly_fields = ["vista_previa"]
     extra = 0
@@ -88,7 +89,39 @@ class AperturaSeccionInline(admin.TabularInline):
 class DisenoCatalogoAdmin(admin.ModelAdmin):
     """Una sola pantalla: logo, portada por defecto e imagen de cada sección."""
 
-    fields = ["nombre_negocio", "logo", "logo_en_uso", "whatsapp", "portada", "textos_sobre_imagenes", "bosquejo_del_indice"]
+    # La clase "ver-…" dice qué página mostrar en la vista previa al tocar ese grupo.
+    fieldsets = [
+        ("Negocio", {"fields": ["nombre_negocio", "logo", "logo_en_uso", "whatsapp"]}),
+        ("Colores", {
+            "classes": ["collapse"],
+            "fields": [("color_principal", "color_precio"), ("color_fondo", "color_whatsapp")],
+        }),
+        ("Recuadros de los productos", {
+            "classes": ["collapse", "ver-productos"],
+            "fields": [("letra", "tamano_letra"), "distribucion", ("borde", "esquinas")],
+        }),
+        ("Sello de producto nuevo", {
+            "classes": ["collapse", "ver-productos"],
+            "fields": [("nuevo_texto", "nuevo_color"), ("nuevo_forma", "nuevo_esquina"), "nuevo_imagen"],
+        }),
+        ("Aviso de sin stock", {
+            "classes": ["collapse", "ver-productos"],
+            "fields": [
+                ("sin_stock_texto", "sin_stock_color"), ("sin_stock_forma", "sin_stock_esquina"),
+                "sin_stock_imagen",
+            ],
+        }),
+        ("Portada", {
+            "classes": ["collapse", "ver-portada"], "fields": ["portada", "textos_sobre_imagenes"],
+        }),
+        ("Índice", {"classes": ["collapse", "ver-indice"], "fields": ["bosquejo_del_indice"]}),
+    ]
+    # Lo que "Volver al aspecto original" repone.
+    ASPECTO = [
+        "color_principal", "color_precio", "color_fondo", "color_whatsapp", "letra", "tamano_letra",
+        "distribucion", "borde", "esquinas", "nuevo_texto", "nuevo_color", "nuevo_forma",
+        "nuevo_esquina", "sin_stock_texto", "sin_stock_color", "sin_stock_forma", "sin_stock_esquina",
+    ]
     readonly_fields = ["logo_en_uso", "bosquejo_del_indice"]
 
     def get_urls(self):
@@ -98,7 +131,47 @@ class DisenoCatalogoAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(lambda request: editor_bosquejo.editar(self, request)),
                 name="catalogos_bosquejo",
             ),
+            path(
+                "vista-previa/",
+                self.admin_site.admin_view(self.vista_previa),
+                name="catalogos_vista_previa",
+            ),
         ] + super().get_urls()
+
+    def vista_previa(self, request):
+        """Una página del catálogo con lo que hay en el formulario, sin guardarlo.
+
+        Lo que esté a medio escribir o mal se ignora: se ve con el valor guardado.
+        """
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        diseno = DisenoCatalogo.obtener()
+        aperturas = {a.sistema_id: a.imagen for a in diseno.aperturas.select_related("imagen")}
+        form = self.get_form(request, diseno, change=True)(request.POST, request.FILES, instance=diseno)
+        if not form.is_valid():
+            guardado = DisenoCatalogo.obtener()
+            for campo in form.errors:
+                if campo in form.fields:
+                    setattr(diseno, campo, getattr(guardado, campo))
+        for formset in self._create_formsets(request, diseno, change=True)[0]:
+            if formset.is_valid():
+                aperturas = {
+                    d["sistema"].pk: d["imagen"]
+                    for d in (f.cleaned_data for f in formset.forms)
+                    if d.get("sistema") and d.get("imagen") and not d.get("DELETE")
+                }
+        pagina = request.POST.get("pagina", "")
+        if pagina.startswith("seccion-"):
+            numero = pagina.removeprefix("seccion-")
+            if not numero.isdecimal() or not Sistema.objects.filter(pk=numero).exists():
+                return HttpResponseNotFound()
+        return HttpResponse(vista_previa.html(diseno, aperturas, pagina))
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        campo = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name in self.ASPECTO:
+            campo.widget.attrs["data-original"] = db_field.default
+        return campo
 
     @admin.display(description="bosquejo del índice")
     def bosquejo_del_indice(self, obj):
@@ -127,6 +200,7 @@ class DisenoCatalogoAdmin(admin.ModelAdmin):
         extra_context = {
             **(extra_context or {}),
             "title": "Diseño del catálogo",
+            "partes": Sistema.objects.all(),
             "show_save_and_continue": False,
             "show_save_and_add_another": False,
         }

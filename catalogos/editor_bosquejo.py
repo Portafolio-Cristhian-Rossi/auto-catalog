@@ -9,7 +9,7 @@ from django.templatetags.static import static
 
 from inventario.models import FotoProducto, Producto, Sistema
 
-from . import bosquejo
+from . import bosquejo, estilo
 from .models import BOSQUEJO_ESTANDAR_URL, DisenoCatalogo, Imagen, PuntoBosquejo
 from .widgets import SelectorDeImagen
 
@@ -110,7 +110,8 @@ def editar(model_admin, request):
             etiqueta_y=ey,
             parte_x=p.parte_x if p else None,
             parte_y=p.parte_y if p else None,
-            visible=p is not None,
+            # ?parte=: se llega desde "Ubicar en la bici", que la trae ya activada.
+            visible=p is not None or request.GET.get("parte") == str(s.pk),
         )
         etiquetas.append(e)
 
@@ -120,6 +121,7 @@ def editar(model_admin, request):
         "opts": model_admin.model._meta,
         "form": form,
         "bosquejo": {"imagen": bosquejo.url_de_imagen(diseno), "etiquetas": etiquetas},
+        "variables": estilo.para_plantilla(diseno)["variables"],
         "proporcion": f"{bosquejo.proporcion(diseno):.4f}",
     }
     return TemplateResponse(request, "admin/catalogos/bosquejo.html", contexto)

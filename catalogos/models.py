@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
+from django import forms
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
 
@@ -40,6 +41,78 @@ class Imagen(models.Model):
 
     def __str__(self):
         return self.nombre
+
+
+class CampoColor(models.CharField):
+    """Un color como lo entrega el selector del navegador: #rrggbb."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs["max_length"] = 7
+        kwargs["validators"] = [RegexValidator(r"^#[0-9a-fA-F]{6}\Z", "Elegí un color.")]
+        super().__init__(*args, **kwargs)
+
+    def deconstruct(self):
+        nombre, ruta, args, kwargs = super().deconstruct()
+        del kwargs["max_length"], kwargs["validators"]
+        return nombre, ruta, args, kwargs
+
+    def formfield(self, **kwargs):
+        return super().formfield(**{**kwargs, "widget": forms.ColorInput})
+
+
+class Letra(models.TextChoices):
+    SEGOE = "segoe", "Segoe UI"
+    ARIAL = "arial", "Arial"
+    VERDANA = "verdana", "Verdana"
+    TREBUCHET = "trebuchet", "Trebuchet"
+    BAHNSCHRIFT = "bahnschrift", "Bahnschrift"
+    GEORGIA = "georgia", "Georgia"
+
+
+class TamanoLetra(models.TextChoices):
+    CHICA = "chica", "Chica"
+    NORMAL = "normal", "Normal"
+    GRANDE = "grande", "Grande"
+
+
+class Distribucion(models.TextChoices):
+    IZQUIERDA = "izquierda", "Foto a la izquierda"
+    DERECHA = "derecha", "Foto a la derecha"
+    ARRIBA = "arriba", "Foto arriba"
+
+
+class Borde(models.TextChoices):
+    SIN = "sin", "Sin borde"
+    FINO = "fino", "Gris fino"
+    COLOR = "color", "Del color principal"
+
+
+class Esquinas(models.TextChoices):
+    RECTAS = "rectas", "Rectas"
+    SUAVES = "suaves", "Suaves"
+    REDONDAS = "redondas", "Redondas"
+
+
+class FormaNuevo(models.TextChoices):
+    ETIQUETA = "etiqueta", "Etiqueta"
+    PASTILLA = "pastilla", "Pastilla"
+    CIRCULO = "circulo", "Círculo"
+    CINTA = "cinta", "Cinta"
+
+
+class FormaSinStock(models.TextChoices):
+    DIAGONAL = "diagonal", "Franja inclinada"
+    RECTA = "recta", "Franja recta"
+    ETIQUETA = "etiqueta", "Etiqueta"
+
+
+class Esquina(models.TextChoices):
+    """Una esquina de la foto."""
+
+    ARRIBA_IZQUIERDA = "ai", "Arriba a la izquierda"
+    ARRIBA_DERECHA = "ad", "Arriba a la derecha"
+    ABAJO_IZQUIERDA = "bi", "Abajo a la izquierda"
+    ABAJO_DERECHA = "bd", "Abajo a la derecha"
 
 
 class DisenoCatalogo(models.Model):
@@ -99,6 +172,44 @@ class DisenoCatalogo(models.Model):
             "En la portada y en las aperturas de sección con imagen, agrega una franja con "
             "el logo y el título. Desmarcalo si las imágenes ya traen sus propios textos."
         ),
+    )
+
+    # --- Aspecto (ver estilo.py). Los valores por defecto son el catálogo de siempre. ---
+    color_principal = CampoColor(default="#d62828", help_text="Títulos de sección, líneas y detalles.")
+    color_precio = CampoColor("color del precio", default="#bfe6fa")
+    color_fondo = CampoColor("fondo de las páginas", default="#ffffff")
+    color_whatsapp = CampoColor("color del botón de WhatsApp", default="#0b7a5b")
+    letra = models.CharField("tipo de letra", max_length=12, choices=Letra, default=Letra.SEGOE)
+    tamano_letra = models.CharField(
+        "tamaño de la letra", max_length=8, choices=TamanoLetra, default=TamanoLetra.NORMAL,
+        help_text="El de los textos de cada producto.",
+    )
+    distribucion = models.CharField(
+        "distribución", max_length=10, choices=Distribucion, default=Distribucion.IZQUIERDA
+    )
+    borde = models.CharField(max_length=5, choices=Borde, default=Borde.FINO)
+    esquinas = models.CharField(max_length=8, choices=Esquinas, default=Esquinas.SUAVES)
+
+    nuevo_texto = models.CharField("texto", max_length=14, default="NUEVO")
+    nuevo_color = CampoColor("color", default="#d62828")
+    nuevo_forma = models.CharField("forma", max_length=8, choices=FormaNuevo, default=FormaNuevo.ETIQUETA)
+    nuevo_esquina = models.CharField("lugar", max_length=2, choices=Esquina, default=Esquina.ARRIBA_IZQUIERDA)
+    nuevo_imagen = models.ImageField(
+        "imagen propia", upload_to="identidad/", blank=True,
+        help_text="Si subís una (mejor PNG con fondo transparente), va en lugar del texto.",
+    )
+    sin_stock_texto = models.CharField("texto", max_length=20, default="SIN STOCK")
+    sin_stock_color = CampoColor("color", default="#1d1d1d")
+    sin_stock_forma = models.CharField(
+        "forma", max_length=8, choices=FormaSinStock, default=FormaSinStock.DIAGONAL
+    )
+    sin_stock_esquina = models.CharField(
+        "lugar", max_length=2, choices=Esquina, default=Esquina.ABAJO_IZQUIERDA,
+        help_text="Para la etiqueta o la imagen propia; las franjas cruzan toda la ficha.",
+    )
+    sin_stock_imagen = models.ImageField(
+        "imagen propia", upload_to="identidad/", blank=True,
+        help_text="Si subís una (mejor PNG con fondo transparente), va en lugar del texto.",
     )
 
     class Meta:

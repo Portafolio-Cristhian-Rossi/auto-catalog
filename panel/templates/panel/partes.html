@@ -1,0 +1,33 @@
+{% extends "panel/marco.html" %}
+{% load static %}
+{% block contenido %}
+<header class="cabecera"><h1>Partes de la bici</h1><a class="boton" href="{% url 'admin:catalogos_bosquejo' %}">Ver en la bici</a></header>
+<p class="suave">Cada parte es una sección del catálogo y adentro van sus hijos. Arrastrá desde ⠿ para cambiar el orden o pasar un hijo a otra parte. Para cambiar un nombre, escribí encima.</p>
+<div class="partes" id="partes" data-ordenar="{% url 'panel:ordenar_partes' %}">
+  {% for p in partes %}
+  <section class="grupo-parte" id="parte-{{ p.pk }}" data-parte="{{ p.pk }}">
+    <div class="fila-parte">
+      <button type="button" class="manija" aria-label="Mover {{ p.nombre }} (flechas arriba y abajo)">⠿</button>
+      <input class="nombre-parte" value="{{ p.nombre }}" maxlength="80" aria-label="Nombre de la parte" data-url="{% url 'panel:renombrar_parte' 'parte' p.pk %}">
+      <span class="suave"><span data-cantidad>{{ p.cantidad }}</span> en total</span>
+      {% if p.en_la_bici %}<span class="suave">En la bici</span>{% else %}<a href="{% url 'admin:catalogos_bosquejo' %}?parte={{ p.pk }}">Ubicar en la bici</a>{% endif %}
+      <form method="post" action="{% url 'panel:borrar_parte' 'parte' p.pk %}" data-confirmar="¿Borrar “{{ p.nombre }}” y sus hijos?">{% csrf_token %}<button class="quitar" aria-label="Borrar {{ p.nombre }}">Borrar</button></form>
+    </div>
+    <div class="hijos">
+      {% for h in p.hijos %}
+      <div class="fila-hijo" data-hijo="{{ h.pk }}">
+        <button type="button" class="manija" aria-label="Mover {{ h.nombre }} (flechas arriba y abajo)">⠿</button>
+        <input class="nombre-parte" value="{{ h.nombre }}" maxlength="80" aria-label="Nombre del hijo" data-url="{% url 'panel:renombrar_parte' 'hijo' h.pk %}">
+        <span class="suave">{{ h.cantidad }} producto{{ h.cantidad|pluralize }}</span>
+        <a href="{% url 'admin:inventario_tipopieza_change' h.pk %}">Medidas</a>
+        <form method="post" action="{% url 'panel:borrar_parte' 'hijo' h.pk %}" data-confirmar="¿Borrar “{{ h.nombre }}”?">{% csrf_token %}<button class="quitar" aria-label="Borrar {{ h.nombre }}">Borrar</button></form>
+      </div>
+      {% endfor %}
+    </div>
+    <form class="agregar-parte" method="post" action="{% url 'panel:agregar_parte' %}">{% csrf_token %}<input type="hidden" name="parte" value="{{ p.pk }}"><input name="nombre" required maxlength="80" placeholder="Nuevo hijo de {{ p.nombre }}" aria-label="Nuevo hijo de {{ p.nombre }}"><button class="boton">Agregar hijo</button></form>
+  </section>
+  {% endfor %}
+</div>
+<form class="agregar-parte nueva" method="post" action="{% url 'panel:agregar_parte' %}">{% csrf_token %}<input name="nombre" required maxlength="80" placeholder="Nueva parte, por ejemplo Suspensión" aria-label="Nueva parte"><button class="boton principal">Agregar parte</button></form>
+<script src="{% static 'panel/partes.js' %}" defer></script>
+{% endblock %}

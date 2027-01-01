@@ -6,18 +6,16 @@
 <style>
 @page { size: A4; margin: 0; }
 :root {
-  --rojo: #d62828;
-  --rojo-oscuro: #a61b1b;
   --negro: #1d1d1d;
   --gris: #6b6b6b;
   --linea: #e2e2e2;
-  --celeste: #bfe6fa;
   --fondo: #f5f5f3;
-  --whatsapp: #0b7a5b;
-}
+  /* Lo que se elige en la pantalla de diseño (estilo.py) */
+  {% for nombre, valor in estilo.variables.items %}--{{ nombre }}: {{ valor }};
+  {% endfor %}}
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: var(--letra);
   color: var(--negro);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -30,14 +28,21 @@ a { color: inherit; text-decoration: none; }
   position: relative;
   overflow: hidden;
   break-after: page;
+  /* Con un fondo oscuro, los textos que van sobre la página se aclaran. */
+  --negro: var(--texto-pagina);
+  --gris: var(--gris-pagina);
+  background: var(--fondo-pagina);
+  color: var(--negro);
 }
+/* Estos recuadros son siempre claros. */
+.ficha, .banda, .pie-flotante { --negro: #1d1d1d; --gris: #6b6b6b; color: var(--negro); }
 .pagina:last-child { break-after: auto; }
 
 /* Marca */
 .marca {
   font-weight: 900;
   font-style: italic;
-  color: var(--rojo);
+  color: var(--principal);
   letter-spacing: -0.02em;
   line-height: 1;
 }
@@ -58,7 +63,7 @@ a { color: inherit; text-decoration: none; }
   justify-content: space-between;
   align-items: flex-end;
   padding-bottom: 2mm;
-  border-bottom: 1mm solid var(--rojo);
+  border-bottom: 1mm solid var(--principal);
 }
 .encabezado .marca { font-size: 22pt; }
 .encabezado .donde {
@@ -68,7 +73,7 @@ a { color: inherit; text-decoration: none; }
   letter-spacing: 0.08em;
   text-align: right;
 }
-.encabezado .donde span { color: var(--rojo); }
+.encabezado .donde span { color: var(--principal); }
 .pie {
   position: absolute;
   bottom: 0; left: 10mm; right: 10mm;
@@ -81,7 +86,7 @@ a { color: inherit; text-decoration: none; }
   border-top: 0.3mm solid var(--linea);
 }
 .pie .numero { font-size: 10pt; font-weight: 800; color: var(--negro); }
-.pie a { font-weight: 700; color: var(--rojo); }
+.pie a { font-weight: 700; color: var(--principal); }
 
 /* Fichas de producto */
 .grilla {
@@ -95,8 +100,9 @@ a { color: inherit; text-decoration: none; }
 .ficha {
   position: relative;
   overflow: hidden;
+  background: #fff;
   border: 0.3mm solid var(--linea);
-  border-radius: 2.5mm;
+  border-radius: var(--radio);
   padding: 3.5mm;
   display: grid;
   grid-template-columns: 40mm 1fr;
@@ -113,7 +119,7 @@ a { color: inherit; text-decoration: none; }
 }
 .ficha .logo-marca { flex: none; height: 7mm; max-width: 24mm; object-fit: contain; }
 .ficha h3 {
-  font-size: 11pt;
+  font-size: calc(11pt * var(--escala));
   font-weight: 800;
   text-transform: uppercase;
   line-height: 1.15;
@@ -132,22 +138,22 @@ a { color: inherit; text-decoration: none; }
   object-fit: contain;
 }
 .ficha .tipo {
-  font-size: 7pt;
+  font-size: calc(7pt * var(--escala));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--rojo);
+  color: var(--principal);
   margin-bottom: 1.2mm;
 }
 .ficha ul {
   list-style: none;
-  font-size: 8.5pt;
+  font-size: calc(8.5pt * var(--escala));
   line-height: 1.35;
   overflow: hidden;
   min-height: 0;
 }
 .ficha li { padding-left: 3mm; text-indent: -3mm; }
-.ficha li::before { content: "•"; color: var(--rojo); display: inline-block; width: 3mm; text-indent: 0; }
+.ficha li::before { content: "•"; color: var(--principal); display: inline-block; width: 3mm; text-indent: 0; }
 .ficha .texto { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .ficha .abajo {
   grid-column: 1 / -1;
@@ -157,17 +163,18 @@ a { color: inherit; text-decoration: none; }
   gap: 2mm;
   padding-top: 1.5mm;
 }
-.ficha .codigo { font-size: 7.5pt; color: var(--gris); white-space: nowrap; }
+.ficha .codigo { font-size: calc(7.5pt * var(--escala)); color: var(--gris); white-space: nowrap; }
 .ficha .codigo b { color: var(--negro); }
 .ficha .precio {
-  background: var(--celeste);
+  background: var(--precio);
+  color: var(--sobre-precio);
   border-radius: 2mm;
   padding: 1mm 2.8mm;
-  font-size: 13pt;
+  font-size: calc(13pt * var(--escala));
   font-weight: 800;
   white-space: nowrap;
 }
-.ficha .precio.consultar { font-size: 9pt; padding: 1.6mm 2.8mm; }
+.ficha .precio.consultar { font-size: calc(9pt * var(--escala)); padding: 1.6mm 2.8mm; }
 /* Botón que abre WhatsApp con el pedido escrito. Va por encima del velo de SIN STOCK. */
 .ficha .pedir {
   position: relative;
@@ -175,49 +182,77 @@ a { color: inherit; text-decoration: none; }
   background: var(--whatsapp);
   border-radius: 2mm;
   padding: 1.6mm 3.5mm;
-  font-size: 10pt;
+  font-size: calc(10pt * var(--escala));
   font-weight: 800;
-  color: #fff;
+  color: var(--sobre-whatsapp);
   white-space: nowrap;
 }
 .ficha .pedir.consultar { background: #fff; color: var(--whatsapp); box-shadow: inset 0 0 0 0.4mm var(--whatsapp); }
 /* Un código muy largo pasa a otro renglón en vez de empujar el botón afuera de la ficha. */
 .ficha .abajo .codigo { margin-right: auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .ficha .versiones .pedir-version { width: 1%; padding-left: 2mm; text-align: right; }
-.ficha .versiones .pedir { display: inline-block; padding: 0.8mm 2.5mm; font-size: 8pt; border-radius: 1.5mm; }
-.pie a.escribinos { color: var(--whatsapp); }
-.sello-nuevo {
+.ficha .versiones .pedir { display: inline-block; padding: 0.8mm 2.5mm; font-size: calc(8pt * var(--escala)); border-radius: 1.5mm; }
+.pie a.escribinos { color: var(--whatsapp-pagina); }
+/* Sellos en una esquina de la foto: el de nuevo y, si no es una franja, el de sin stock */
+.sello {
   position: absolute;
-  top: 0; left: 0;
   z-index: 1;
-  background: var(--rojo);
-  color: #fff;
   font-size: 7pt;
   font-weight: 800;
   letter-spacing: 0.08em;
   padding: 0.8mm 2mm;
   border-radius: 1mm;
 }
+.sello.nuevo { background-color: var(--nuevo); color: var(--sobre-nuevo); }
+.sello.agotado { background-color: var(--sin-stock); color: var(--sobre-sin-stock); }
+.sello.ai { top: 0; left: 0; }
+.sello.ad { top: 0; right: 0; }
+.sello.bi { bottom: 0; left: 0; }
+.sello.bd { bottom: 0; right: 0; }
+.sello.pastilla { border-radius: 5mm; padding: 1mm 3mm; }
+.sello.circulo {
+  width: 14mm;
+  height: 14mm;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: 6.5pt;
+  line-height: 1.1;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.sello.cinta { border-radius: 0; padding-right: 4mm; clip-path: polygon(0 0, 100% 0, calc(100% - 2mm) 50%, 100% 100%, 0 100%); }
+.sello.con-dibujo {
+  width: 15mm;
+  height: 15mm;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
 /* Ficha con versiones: abajo, a todo el ancho, una fila por versión con su código y precio */
-.ficha .versiones { grid-column: 1 / -1; width: 100%; border-collapse: collapse; margin-top: 1.5mm; font-size: 8.5pt; }
+.ficha .versiones { grid-column: 1 / -1; width: 100%; border-collapse: collapse; margin-top: 1.5mm; font-size: calc(8.5pt * var(--escala)); }
 .ficha .versiones td { padding: 0.9mm 0; border-top: 0.3mm solid var(--linea); vertical-align: middle; }
 .ficha .versiones .version { font-weight: 700; padding-right: 2mm; line-height: 1.2; }
-.ficha .versiones .codigo-version { color: var(--gris); font-size: 7pt; white-space: nowrap; padding-right: 2mm; }
+.ficha .versiones .codigo-version { color: var(--gris); font-size: calc(7pt * var(--escala)); white-space: nowrap; padding-right: 2mm; }
 .ficha .versiones .codigo-version b { color: var(--negro); }
 .ficha .versiones .precio-version { text-align: right; white-space: nowrap; }
 .ficha .versiones .precio-version span {
-  background: var(--celeste);
+  background: var(--precio);
+  color: var(--sobre-precio);
   border-radius: 1.5mm;
   padding: 0.5mm 2mm;
-  font-size: 10pt;
+  font-size: calc(10pt * var(--escala));
   font-weight: 800;
 }
 .ficha .versiones tr.version-sin-stock td:not(.pedir-version) { opacity: 0.45; }
 .ficha .versiones .rotulo-sin-stock {
   display: inline-block;
-  background: var(--negro);
-  color: #fff;
-  font-size: 6pt;
+  background: var(--sin-stock);
+  color: var(--sobre-sin-stock);
+  font-size: calc(6pt * var(--escala));
   letter-spacing: 0.1em;
   padding: 0.3mm 1.2mm;
   border-radius: 0.8mm;
@@ -235,6 +270,22 @@ a { color: inherit; text-decoration: none; }
   height: 100%;
 }
 
+/* Otras distribuciones: foto a la derecha o arriba */
+.foto-derecha .ficha { grid-template-columns: minmax(0, 1fr) 40mm; }
+.foto-derecha .ficha.ancha { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.foto-derecha .ficha .foto { grid-column: 2; grid-row: 2; }
+.foto-derecha .ficha .texto { grid-column: 1; grid-row: 2; }
+.foto-arriba .ficha, .foto-arriba .ficha.ancha {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+}
+.foto-arriba .ficha .foto { order: -1; }
+.foto-arriba .ficha .cabecera { margin: 2mm 0 1mm; }
+.foto-arriba .ficha ul { columns: 2; column-gap: 3mm; max-height: 4.05em; }
+.foto-arriba .ficha li { break-inside: avoid; }
+.borde-sin .ficha { border-color: transparent; }
+.borde-color .ficha { border: 0.6mm solid var(--principal); }
+
 .ficha.sin-stock::after {
   content: "";
   position: absolute;
@@ -247,18 +298,19 @@ a { color: inherit; text-decoration: none; }
   left: -10mm; right: -10mm;
   top: 50%;
   transform: translateY(-50%) rotate(-10deg);
-  background: var(--negro);
-  color: #fff;
+  background: var(--sin-stock);
+  color: var(--sobre-sin-stock);
   text-align: center;
   font-size: 12pt;
   font-weight: 800;
   letter-spacing: 0.25em;
   padding: 1.5mm 0;
 }
+.banda-sin-stock.recta { transform: translateY(-50%); }
 
 /* Portada */
-.portada { background: var(--fondo); }
-.portada .franja { position: absolute; top: 0; left: 0; right: 0; height: 9mm; background: var(--rojo); }
+.portada { background: var(--fondo-portada); }
+.portada .franja { position: absolute; top: 0; left: 0; right: 0; height: 9mm; background: var(--principal); }
 .portada .marca { position: absolute; top: 26mm; left: 16mm; right: 16mm; font-size: 48pt; }
 .portada .titulo {
   position: absolute;
@@ -323,7 +375,7 @@ a { color: inherit; text-decoration: none; }
   padding: 4mm 0;
   border-bottom: 0.3mm solid var(--linea);
 }
-.indice .num { font-size: 22pt; font-weight: 900; color: var(--rojo); width: 12mm; }
+.indice .num { font-size: 22pt; font-weight: 900; color: var(--principal); width: 12mm; }
 .indice .nombre { font-size: 15pt; font-weight: 800; text-transform: uppercase; }
 .indice .tipos { display: block; font-size: 8.5pt; font-weight: 400; color: var(--gris); text-transform: none; margin-top: 0.8mm; }
 .indice .relleno { flex: 1; border-bottom: 0.4mm dotted #b9b9b9; transform: translateY(-1.5mm); }
@@ -331,13 +383,32 @@ a { color: inherit; text-decoration: none; }
 .indice .ayuda { position: absolute; bottom: 18mm; left: 16mm; font-size: 8.5pt; color: var(--gris); }
 
 /* Apertura de sección */
-.apertura .lateral { position: absolute; top: 0; bottom: 0; left: 0; width: 62mm; background: var(--rojo); }
+.apertura .lateral { position: absolute; top: 0; bottom: 0; left: 0; width: 62mm; background: var(--principal); }
+.apertura h2 { text-transform: uppercase; font-weight: 900; }
+.indice h2 { position: absolute; top: 34mm; left: 16mm; font-size: 30pt; }
+.indice ol { position: absolute; top: 56mm; left: 16mm; right: 16mm; list-style: none; }
+.indice li a {
+  display: flex;
+  align-items: baseline;
+  gap: 5mm;
+  padding: 4mm 0;
+  border-bottom: 0.3mm solid var(--linea);
+}
+.indice .num { font-size: 22pt; font-weight: 900; color: var(--principal); width: 12mm; }
+.indice .nombre { font-size: 15pt; font-weight: 800; text-transform: uppercase; }
+.indice .tipos { display: block; font-size: 8.5pt; font-weight: 400; color: var(--gris); text-transform: none; margin-top: 0.8mm; }
+.indice .relleno { flex: 1; border-bottom: 0.4mm dotted #b9b9b9; transform: translateY(-1.5mm); }
+.indice .pag { font-size: 13pt; font-weight: 800; }
+.indice .ayuda { position: absolute; bottom: 18mm; left: 16mm; font-size: 8.5pt; color: var(--gris); }
+
+/* Apertura de sección */
+.apertura .lateral { position: absolute; top: 0; bottom: 0; left: 0; width: 62mm; background: var(--principal); }
 .apertura .num-grande {
   position: absolute;
   top: 18mm; left: 10mm;
   font-size: 150pt;
   font-weight: 900;
-  color: #fff;
+  color: var(--sobre-principal);
   line-height: 1;
 }
 .apertura .rotulo {
@@ -345,7 +416,7 @@ a { color: inherit; text-decoration: none; }
   top: 70mm; left: 10mm;
   font-size: 9pt;
   font-weight: 700;
-  color: #fff;
+  color: var(--sobre-principal);
   letter-spacing: 0.3em;
 }
 .apertura h2 { position: absolute; top: 28mm; left: 74mm; right: 14mm; font-size: 34pt; line-height: 1.05; }
@@ -396,7 +467,7 @@ a { color: inherit; text-decoration: none; }
   position: absolute;
   left: 0; right: 0; bottom: 0;
   background: rgba(255, 255, 255, 0.93);
-  border-top: 2mm solid var(--rojo);
+  border-top: 2mm solid var(--principal);
   padding: 8mm 16mm 9mm;
 }
 .con-imagen .banda .marca { position: static; font-size: 40pt; }
@@ -417,7 +488,7 @@ a { color: inherit; text-decoration: none; }
 }
 .con-imagen .banda .datos-banda b { color: var(--negro); }
 .apertura.con-imagen .banda { display: flex; align-items: center; gap: 8mm; }
-.apertura.con-imagen .num-banda { font-size: 64pt; font-weight: 900; color: var(--rojo); line-height: 1; }
+.apertura.con-imagen .num-banda { font-size: 64pt; font-weight: 900; color: var(--principal); line-height: 1; }
 /* static: si no, hereda la posición absoluta de la apertura sin imagen */
 .apertura.con-imagen h2 { position: static; font-size: 28pt; font-weight: 900; text-transform: uppercase; }
 .apertura.con-imagen .tipos-banda { font-size: 9pt; color: var(--gris); margin-top: 1.5mm; }
@@ -433,12 +504,12 @@ a { color: inherit; text-decoration: none; }
   padding: 1.5mm 4mm;
   font-size: 9pt;
 }
-.con-imagen .pie-flotante a { color: var(--rojo); font-weight: 700; }
+.con-imagen .pie-flotante a { color: var(--principal); font-weight: 700; }
 .con-imagen .pie-flotante .numero { font-weight: 800; }
 
 /* Índice con el bosquejo de la bici: arriba la bici, abajo la lista compacta */
 .indice-bosquejo h2 { top: 30mm; }
-.indice-bosquejo .bosquejo { position: absolute; top: 46mm; }
+.indice-bosquejo .bosquejo { position: absolute; top: 46mm; background: var(--fondo-bosquejo); border-radius: 3mm; }
 .indice-bosquejo .lista-compacta {
   position: absolute;
   left: 16mm; right: 16mm;
@@ -455,14 +526,14 @@ a { color: inherit; text-decoration: none; }
   border-bottom: 0.3mm solid var(--linea);
   font-size: 10pt;
 }
-.indice-bosquejo .lista-compacta .num { font-size: 12pt; font-weight: 900; color: var(--rojo); width: 6mm; }
+.indice-bosquejo .lista-compacta .num { font-size: 12pt; font-weight: 900; color: var(--principal); width: 6mm; }
 .indice-bosquejo .lista-compacta .nombre { font-size: 10.5pt; font-weight: 800; text-transform: uppercase; }
 .indice-bosquejo .lista-compacta .relleno { flex: 1; border-bottom: 0.4mm dotted #b9b9b9; transform: translateY(-1mm); }
 .indice-bosquejo .lista-compacta .pag { font-weight: 800; }
 </style>
 {% include "catalogos/_bosquejo_css.html" %}
 </head>
-<body>
+<body class="{{ estilo.clases }}">
 {% for pagina in paginas %}
 
 {% if pagina.tipo == "portada" and imagen_portada %}
@@ -599,7 +670,8 @@ a { color: inherit; text-decoration: none; }
       <div class="foto{% if ficha.ancha and ficha.fotos|length > 1 %} galeria{% endif %}">
         {% if ficha.ancha %}{% for foto in ficha.fotos %}<img src="{{ foto }}" alt="">{% endfor %}
         {% elif ficha.foto %}<img src="{{ ficha.foto }}" alt="">{% endif %}
-        {% if ficha.es_nuevo %}<span class="sello-nuevo">NUEVO</span>{% endif %}
+        {% with s=estilo.nuevo %}{% if ficha.es_nuevo %}{% if not ficha.sin_stock or not estilo.sin_stock.tapa_nuevo %}{% include "catalogos/_sello.html" with clase="nuevo" %}{% endif %}{% endif %}{% endwith %}
+        {% with s=estilo.sin_stock %}{% if ficha.sin_stock and s.en_esquina %}{% include "catalogos/_sello.html" with clase="agotado" %}{% endif %}{% endwith %}
       </div>
       <div class="texto">
         <div class="tipo">{{ ficha.rotulo_tipo }}</div>
@@ -609,7 +681,7 @@ a { color: inherit; text-decoration: none; }
         <table class="versiones">
           {% for v in ficha.productos %}
           <tr{% if not v.en_stock %} class="version-sin-stock"{% endif %}>
-            <td class="version">{{ v.version|default:v.nombre }}{% if not v.en_stock %}<span class="rotulo-sin-stock">SIN STOCK</span>{% endif %}</td>
+            <td class="version">{{ v.version|default:v.nombre }}{% if not v.en_stock %}<span class="rotulo-sin-stock">{{ estilo.sin_stock.texto }}</span>{% endif %}</td>
             <td class="codigo-version"><b>{{ v.codigo }}</b></td>
             <td class="precio-version">{% if v.precio is not None %}<span>US$ {{ v.precio|floatformat:2 }}</span>{% else %}<span>Consultar</span>{% endif %}</td>
             {% if v.link_pedido %}<td class="pedir-version">{% if v.link_pedido %}<a class="pedir{% if not v.en_stock %} consultar{% endif %}" href="{{ v.link_pedido }}">{% if v.en_stock %}Pedir{% else %}Consultar{% endif %}</a>{% endif %}</td>{% endif %}
@@ -623,7 +695,7 @@ a { color: inherit; text-decoration: none; }
         {% if p.link_pedido %}<a class="pedir{% if not p.en_stock %} consultar{% endif %}" href="{{ p.link_pedido }}">{% if p.en_stock %}Pedir{% else %}Consultar{% endif %}</a>{% endif %}
       </div>
       {% endif %}
-      {% if ficha.sin_stock %}<div class="banda-sin-stock">SIN STOCK</div>{% endif %}
+      {% if ficha.sin_stock and not estilo.sin_stock.en_esquina %}<div class="banda-sin-stock {{ estilo.sin_stock.forma }}">{{ estilo.sin_stock.texto }}</div>{% endif %}
     </article>
     {% endwith %}{% endfor %}
   </div>

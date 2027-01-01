@@ -24,7 +24,7 @@ from PIL import Image, ImageChops
 from inventario.models import Producto, TamanoFicha
 from respaldos import respaldo
 
-from . import bosquejo, whatsapp
+from . import bosquejo, estilo, whatsapp
 from .models import CatalogoGenerado, DisenoCatalogo, ItemCatalogo
 
 logger = logging.getLogger(__name__)
@@ -123,6 +123,10 @@ class Pagina:
 
 
 def productos_para(catalogo):
+    return list(consulta_de_productos(catalogo))
+
+
+def consulta_de_productos(catalogo):
     productos = (
         Producto.objects.activos()
         .select_related("tipo_pieza__sistema", "marca")
@@ -134,7 +138,7 @@ def productos_para(catalogo):
         productos = productos.nuevos()
     if not catalogo.incluir_sin_stock:
         productos = productos.filter(en_stock=True)
-    return list(productos)
+    return productos
 
 
 def fotos_de(objeto, prefijo):
@@ -413,6 +417,38 @@ def abrir_navegador(p, ErrorPlaywright):
     ) from error
 
 
+def poner_links(diseno, paginas, generado):
+    """El link "Pedir" de cada producto que sale en esas páginas."""
+    fecha = timezone.localtime(generado)
+    for pagina in paginas:
+        for ficha in pagina.fichas:
+            for producto in ficha.productos:
+                producto.link_pedido = whatsapp.link_pedido(diseno.whatsapp, producto, fecha)
+
+
+def contexto(catalogo, diseno, paginas, secciones, productos):
+    """Lo que necesita catalogo.html, para el PDF y para la vista previa."""
+    ahora = timezone.localtime(catalogo.generado)
+    return {
+        "catalogo": catalogo,
+        "titulo": str(catalogo),
+        "paginas": paginas,
+        "secciones": secciones,
+        "total_productos": len(productos),
+        "fecha": ahora,
+        "con_indice": bool(secciones),
+        "fotos_portada": portada(secciones, paginas),
+        "marcas": marcas_con_logo(paginas),
+        "logo": logo_principal(diseno),
+        "negocio": diseno.nombre_negocio,
+        "link_whatsapp": whatsapp.link_general(diseno.whatsapp, ahora) if diseno.whatsapp else "",
+        "imagen_portada": imagen_de_pagina(catalogo.portada),
+        "estilo": estilo.para_plantilla(diseno),
+        "textos_sobre_imagenes": diseno.textos_sobre_imagenes,
+        "bosquejo": bosquejo.para_pdf(diseno, secciones, imagen_de_pagina) if secciones else None,
+    }
+
+
 def generar(catalogo):
     """Genera el PDF de un catálogo nuevo (todavía sin guardar) y lo registra."""
     productos = productos_para(catalogo)
@@ -432,27 +468,9 @@ def generar(catalogo):
     paginas, secciones = armar_paginas(catalogo, productos, aperturas)
     ahora = timezone.localtime(catalogo.generado)
     if diseno.whatsapp:
-        for producto in productos:
-            producto.link_pedido = whatsapp.link_pedido(diseno.whatsapp, producto, ahora)
+        poner_links(diseno, paginas, catalogo.generado)
     html = render_to_string(
-        "catalogos/catalogo.html",
-        {
-            "catalogo": catalogo,
-            "titulo": str(catalogo),
-            "paginas": paginas,
-            "secciones": secciones,
-            "total_productos": len(productos),
-            "fecha": ahora,
-            "con_indice": bool(secciones),
-            "fotos_portada": portada(secciones, paginas),
-            "marcas": marcas_con_logo(paginas),
-            "logo": logo_principal(diseno),
-            "negocio": diseno.nombre_negocio,
-            "link_whatsapp": whatsapp.link_general(diseno.whatsapp, ahora) if diseno.whatsapp else "",
-            "imagen_portada": imagen_de_pagina(catalogo.portada),
-            "textos_sobre_imagenes": diseno.textos_sobre_imagenes,
-            "bosquejo": bosquejo.para_pdf(diseno, secciones, imagen_de_pagina) if secciones else None,
-        },
+        "catalogos/catalogo.html", contexto(catalogo, diseno, paginas, secciones, productos)
     )
 
     with tempfile.TemporaryDirectory() as tmp:

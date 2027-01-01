@@ -1,0 +1,1 @@
+<span class="sello {{ clase }} {{ s.esquina }}{% if s.imagen %} con-dibujo{% else %} {{ s.forma }}{% endif %}"{% if s.imagen %} style="background-image:url('{{ s.imagen }}')"{% endif %}>{% if not s.imagen %}{{ s.texto }}{% endif %}</span>

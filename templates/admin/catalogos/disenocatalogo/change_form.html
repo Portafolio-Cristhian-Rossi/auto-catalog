@@ -1,0 +1,22 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+{# El formulario a la izquierda y, al lado, cómo queda la página con esos cambios. #}
+{% block extrahead %}{{ block.super }}<script src="{% static 'panel/diseno.js' %}" defer></script>{% endblock %}
+{% block object-tools %}{% endblock %}
+{% block content %}
+<div class="con-vista">
+  <div>{{ block.super }}</div>
+  <aside class="vista-previa" id="vista-previa" data-url="{% url 'admin:catalogos_vista_previa' %}" aria-label="Vista previa">
+    <p><label for="vista-pagina">Así queda</label>
+      <select id="vista-pagina">
+        <option value="productos">Productos</option>
+        <option value="portada">Portada</option>
+        <option value="indice">Índice</option>
+        {% for p in partes %}<option value="seccion-{{ p.pk }}">Sección: {{ p.nombre }}</option>{% endfor %}
+      </select></p>
+    <div class="hoja"></div>
+    <p class="suave" id="vista-estado" role="status"></p>
+    <button type="button" class="boton" id="aspecto-original">Volver al aspecto original</button>
+  </aside>
+</div>
+{% endblock %}

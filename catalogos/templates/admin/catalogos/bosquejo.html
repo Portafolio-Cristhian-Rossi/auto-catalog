@@ -11,6 +11,7 @@
 .opciones-bosquejo .selector-imagen .opcion-imagen { width: 166px; }
 .editor-bosquejo { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 20px; align-items: start; }
 .marco-bosquejo { background: #fff; border: 1px solid var(--hairline-color); border-radius: 6px; padding: 10px; }
+#bosquejo { {% for nombre, valor in variables.items %}--{{ nombre }}: {{ valor }}; {% endfor %} }
 .bosquejo.editable { width: 100%; aspect-ratio: {{ proporcion }}; }
 .bosquejo.editable .etiqueta,
 .bosquejo.editable .parte { cursor: grab; touch-action: none; user-select: none; }
@@ -22,7 +23,7 @@
 .bosquejo.editable .etiqueta.arrastrando { box-shadow: 0 0 0 3px var(--primary); }
 .secciones-bosquejo { margin: 0; }
 .secciones-bosquejo .fila { padding: 8px 12px; border-bottom: 1px solid var(--hairline-color); }
-.secciones-bosquejo .fila b { color: #d62828; margin-right: 4px; }
+.secciones-bosquejo .fila b { color: {{ variables.principal }}; margin-right: 4px; }
 .secciones-bosquejo label { display: block; font-size: 0.8125rem; margin-top: 3px; cursor: pointer; }
 @media (max-width: 1100px) { .editor-bosquejo { grid-template-columns: 1fr; } }
 </style>
@@ -40,7 +41,7 @@
 {% block content %}
 <p class="ayuda-bosquejo">
   Así sale el índice del catálogo completo. <b>Arrastrá cada etiqueta</b> a donde quieras y
-  <b>el punto rojo</b> hasta la parte de la bici que le corresponde; en el PDF la etiqueta es
+  <b>el punto</b> hasta la parte de la bici que le corresponde; en el PDF la etiqueta es
   un link a su capítulo. Las secciones que no tienen productos no aparecen en el catálogo.
 </p>
 <form method="post">

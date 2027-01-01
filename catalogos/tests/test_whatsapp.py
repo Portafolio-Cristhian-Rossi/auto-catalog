@@ -12,6 +12,8 @@ from catalogos.models import CatalogoGenerado, DisenoCatalogo
 from inventario.models import GrupoVersiones
 from panel.tests.base import PruebaPanel, crear_producto
 
+from .base import datos_del_diseno
+
 NUMERO = "59899123456"
 
 
@@ -98,10 +100,8 @@ class Catalogo(PruebaPanel):
 
 class Configuracion(PruebaPanel):
     def guardar(self, numero):
-        return self.client.post("/admin/catalogos/disenocatalogo/1/change/", {
-            "nombre_negocio": "Demo", "whatsapp": numero, "textos_sobre_imagenes": "on",
-            "aperturas-TOTAL_FORMS": "0", "aperturas-INITIAL_FORMS": "0",
-        }, follow=True)
+        datos = datos_del_diseno(whatsapp=numero)
+        return self.client.post("/admin/catalogos/disenocatalogo/1/change/", datos, follow=True)
 
     def test_se_guarda_limpio(self):
         self.guardar("+598 99 123 456")

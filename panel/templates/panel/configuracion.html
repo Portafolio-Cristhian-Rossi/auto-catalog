@@ -2,8 +2,7 @@
 {% block contenido %}
 <header class="cabecera"><h1>Configuración</h1></header>
 <article class="renglon"><div><h2>Marcas</h2><p class="suave">El nombre y el logo de cada marca.</p></div><a class="boton" href="{% url 'admin:inventario_marca_changelist' %}">Editar marcas</a></article>
-<article class="renglon"><div><h2>Partes de la bici</h2><p class="suave">Las secciones del catálogo: frenos, ruedas, transmisión.</p></div><a class="boton" href="{% url 'admin:inventario_sistema_changelist' %}">Editar partes</a></article>
-<article class="renglon"><div><h2>Tipos de pieza</h2><p class="suave">Qué hay en cada parte y qué medidas lleva.</p></div><a class="boton" href="{% url 'admin:inventario_tipopieza_changelist' %}">Editar tipos</a></article>
+<article class="renglon"><div><h2>Partes de la bici</h2><p class="suave">Las secciones del catálogo y lo que va en cada una: agregar, renombrar y ordenar.</p></div><a class="boton" href="{% url 'panel:partes' %}">Editar partes</a></article>
 <article class="renglon"><div><h2>Productos con versiones</h2><p class="suave">Los que salen en una sola ficha con varios códigos.</p></div><a class="boton" href="{% url 'admin:inventario_grupoversiones_changelist' %}">Editar versiones</a></article>
 <article class="renglon"><div><h2>Etiquetas</h2><p class="suave">Para agrupar productos de distintas partes.</p></div><a class="boton" href="{% url 'admin:inventario_etiqueta_changelist' %}">Editar etiquetas</a></article>
 <article class="renglon"><div><h2>Imágenes</h2><p class="suave">Las que se usan en la portada y en las secciones del catálogo.</p></div><a class="boton" href="{% url 'admin:catalogos_imagen_changelist' %}">Editar imágenes</a></article>

@@ -2,6 +2,7 @@
 /* Bosquejo de la bici del índice. Los tamaños van en cqw (% del ancho del bosquejo):
    así el editor del panel y el PDF se ven iguales aunque tengan distinto tamaño. */
 .bosquejo { position: relative; container-type: inline-size; }
+.bosquejo * { box-sizing: border-box; }
 .bosquejo > .fondo {
   position: absolute;
   inset: 0;
@@ -23,10 +24,11 @@
   width: 1.9cqw;
   height: 1.9cqw;
   margin: -0.95cqw 0 0 -0.95cqw;
+  padding: 0;  /* el panel usa .parte para otra cosa */
   border-radius: 50%;
-  background: #d62828;
+  background: var(--principal, #d62828);
   border: 0.4cqw solid #fff;
-  box-shadow: 0 0 0 0.18cqw #d62828;
+  box-shadow: 0 0 0 0.18cqw var(--principal, #d62828);
 }
 .bosquejo .etiqueta {
   position: absolute;
@@ -37,12 +39,12 @@
   gap: 1cqw;
   padding: 0.7cqw 1.1cqw 0.7cqw 0.7cqw;
   background: #fff;
-  border: 0.25cqw solid #d62828;
+  border: 0.25cqw solid var(--principal, #d62828);
   border-radius: 1.4cqw;
   box-shadow: 0 0.4cqw 1.2cqw rgba(0, 0, 0, 0.18);
   color: #1d1d1d;
   text-decoration: none;
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: var(--letra, "Segoe UI", Arial, sans-serif);
 }
 .bosquejo .etiqueta img { width: 6.4cqw; height: 6.4cqw; object-fit: contain; flex: none; }
 .bosquejo .etiqueta .num {
@@ -50,8 +52,8 @@
   width: 3.2cqw;
   height: 3.2cqw;
   border-radius: 50%;
-  background: #d62828;
-  color: #fff;
+  background: var(--principal, #d62828);
+  color: var(--sobre-principal, #fff);
   display: grid;
   place-items: center;
   font-weight: 900;
@@ -61,7 +63,7 @@
   display: block;
   font-weight: 800;
   text-transform: uppercase;
-  font-size: 1.5cqw;
+  font-size: calc(1.5cqw * var(--ajuste-etiqueta, 1));
   line-height: 1.12;
 }
 .bosquejo .etiqueta .pag { display: block; font-size: 1.35cqw; color: #6b6b6b; margin-top: 0.3cqw; }

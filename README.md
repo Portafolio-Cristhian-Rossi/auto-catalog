@@ -33,8 +33,11 @@ puede hacerlo, no actualiza. Al desinstalar quedan `data\` y `backups\`.
 - **Catálogos:** *completo* (portada, índice con links, una apertura por sección y las
   fichas) o *novedades* (lo dado de alta en los últimos 30 días). Cada catálogo guarda
   los precios y el stock con los que salió, y avisa cuando quedó desactualizado.
-- **Diseño:** el nombre y el logo del negocio, la portada, la imagen de cada sección y el
-  bosquejo de la bici del índice, que se acomoda arrastrando.
+- **Diseño:** el nombre y el logo del negocio, los colores, la letra, la distribución de los
+  recuadros, los sellos de nuevo y de sin stock, la portada y la imagen de cada sección, con
+  vista previa antes de guardar. El bosquejo de la bici del índice se acomoda arrastrando.
+- **Partes de la bici:** las secciones y los tipos de pieza de cada una, en una sola
+  pantalla: se agregan, se renombran y se ordenan arrastrando.
 - **Pedidos por WhatsApp:** con el número cargado en el diseño, cada producto del PDF lleva
   un botón que abre WhatsApp con el pedido escrito: nombre, código, precio y fecha del
   catálogo. Cada botón es un mensaje aparte; el PDF no junta varios productos.
