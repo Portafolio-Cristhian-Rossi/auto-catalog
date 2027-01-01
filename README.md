@@ -27,7 +27,7 @@ puede hacerlo, no actualiza. Al desinstalar quedan `data\` y `backups\`.
 
 - **Inicio:** la bici con las partes y cuántos productos sin stock hay en cada una, los
   catálogos que quedaron viejos y el estado del backup.
-- **Productos:** búsqueda por nombre o código, filtros y stock con un clic. El stock es
+- **Inventario:** búsqueda por nombre o código, filtros y stock con un clic. El stock es
   sí o no, no una cantidad: es un requisito de esta realidad, donde se sabe si algo está
   o no está, pero no cuántos quedan.
 - **Catálogos:** *completo* (portada, índice con links, una apertura por sección y las
@@ -35,9 +35,10 @@ puede hacerlo, no actualiza. Al desinstalar quedan `data\` y `backups\`.
   los precios y el stock con los que salió, y avisa cuando quedó desactualizado.
 - **Diseño:** el nombre y el logo del negocio, los colores, la letra, la distribución de los
   recuadros, los sellos de nuevo y de sin stock, la portada y la imagen de cada sección, con
-  vista previa antes de guardar. El bosquejo de la bici del índice se acomoda arrastrando.
-- **Partes de la bici:** las secciones y los tipos de pieza de cada una, en una sola
-  pantalla: se agregan, se renombran y se ordenan arrastrando.
+  vista previa antes de guardar.
+- **Estructura:** la bici del índice, con un recuadro por sección que se agrega, se saca y
+  se acomoda arrastrando, sobre uno de los dibujos incluidos o uno propio; las secciones
+  con sus tipos de pieza; y las marcas con su logo.
 - **Pedidos por WhatsApp:** con el número cargado en el diseño, cada producto del PDF lleva
   un botón que abre WhatsApp con el pedido escrito: nombre, código, precio y fecha del
   catálogo. Cada botón es un mensaje aparte; el PDF no junta varios productos.

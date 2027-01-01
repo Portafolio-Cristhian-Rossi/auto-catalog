@@ -6,7 +6,7 @@
 }
 .propia, .propia * { box-sizing: border-box; }
 .propia { margin: 0; height: 100vh; display: flex; font: 15px/1.45 "Segoe UI", Arial, sans-serif; color: var(--negro); background: #fff; }
-.propia main { flex: 1; min-width: 0; overflow: auto; padding: 26px 32px 50px; }
+.propia main { flex: 1; min-width: 0; overflow: auto; scrollbar-gutter: stable; padding: 26px 32px 50px; }
 .propia p { margin: 0; }
 .propia h1, .propia h2 { font-family: var(--letra-titulos); font-weight: 600; margin: 0; line-height: 1.15; }
 .propia h1 { font-size: 30px; }
@@ -23,6 +23,11 @@
 .menu-panel a:hover { background: #333; color: #fff; }
 .menu-panel a[aria-current=page] { background: #fff; color: var(--negro); border-left-color: var(--rojo); font-weight: 600; }
 .menu-panel a:focus-visible { outline-offset: -3px; }
+.menu-panel h3 { font: 600 13px/1.3 "Segoe UI", Arial, sans-serif; color: #b5babd; margin: 18px 20px 5px; }
+.menu-panel a:has(.paso) { justify-content: flex-start; gap: 10px; }
+.menu-panel .paso { width: 20px; height: 20px; flex: none; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; line-height: 1; }
+.menu-panel .paso.listo { background: var(--verde); border-color: var(--verde); color: #fff; }
+.menu-panel .paso + span + .n { margin-left: auto; }
 .menu-panel .n { font-size: 13px; font-weight: 600; background: var(--rojo); color: #fff; border-radius: 9px; padding: 1px 8px; }
 .menu-panel small { margin-top: auto; padding: 14px 20px 0; color: #b5babd; font-size: 13px; }
 
@@ -145,26 +150,99 @@ body:not(.propia) fieldset.module, body:not(.propia) .inline-group fieldset.modu
 .model-producto .inline-group td.original p { display: none; }
 .model-producto .inline-group tr.has_original td { padding-top: 8px; }
 
-/* Partes de la bici */
-.partes { margin-top: 18px; max-width: 860px; }
-.grupo-parte { border: 1px solid var(--linea); border-radius: 8px; margin-bottom: 14px; background: #fff; }
-.fila-parte, .fila-hijo { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 8px; }
-.fila-parte { background: var(--cielo-claro); border-radius: 8px 8px 0 0; }
-.hijos { min-height: 10px; margin-left: 34px; border-left: 2px solid var(--linea); }
-.fila-hijo { border-bottom: 1px solid var(--linea); background: #fff; }
-.manija { border: 0; background: none; cursor: grab; font-size: 20px; line-height: 1; padding: 4px 6px; color: var(--gris); touch-action: none; }
-.propia .nombre-parte { flex: 1; min-width: 120px; border: 1px solid transparent; border-radius: 5px; padding: 5px 8px; background: transparent; text-overflow: ellipsis; }
-.propia .fila-parte .nombre-parte { font: 600 18px var(--letra-titulos); }
-.propia .nombre-parte:hover { border-color: #8b9499; }
-.propia .nombre-parte:focus { border-color: #8b9499; background: #fff; }
-.propia .quitar { border: 0; background: none; color: var(--rojo-oscuro); cursor: pointer; padding: 4px; }
-.quitar:hover { text-decoration: underline; }
-.agregar-parte { display: flex; gap: 10px; padding: 10px 14px 12px 44px; }
-.agregar-parte.nueva { max-width: 860px; padding: 4px 0 0; }
-.agregar-parte input[name=nombre] { flex: 1; max-width: 340px; padding: 7px 11px; border: 1px solid #8b9499; border-radius: 5px; }
-.agregar-parte .boton { padding: 7px 14px; }
-.moviendo { opacity: .6; outline: 2px solid #2b8fc7; }
-.moviendo-partes .hijos, .moviendo-partes .agregar-parte { display: none; }
+/* Estructura */
+.aviso-flotante { z-index: 9; }
+.propia .aviso-flotante button { border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; margin-left: 12px; }
+.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.solapas { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid var(--linea); margin: -8px 0 20px; }
+.propia nav.solapas a:not(.boton, .parte, .nombre) { display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-weight: 600; color: var(--gris); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.propia nav.solapas a:not(.boton, .parte, .nombre):hover { color: var(--negro); }
+.propia nav.solapas a:not(.boton, .parte, .nombre)[aria-current] { color: var(--negro); border-bottom-color: var(--rojo); }
+#estructura .boton, #galeria .boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+.campo { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid #8b9499; border-radius: 5px; background: #fff; }
+.agregar { display: flex; gap: 8px; margin-top: 12px; }
+.icono { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--gris) !important; cursor: pointer; padding: 5px 6px; border-radius: 4px; text-align: left; }
+.icono:hover { background: #eef1f3; color: var(--negro) !important; }
+.icono.borra:hover { background: #fbdcdc; color: var(--rojo-oscuro) !important; }
+.icono:disabled { opacity: .45; cursor: default; background: none; color: var(--gris) !important; }
+.nombre-editable { flex: 1; min-width: 60px; border: 1px solid transparent; border-radius: 5px; padding: 6px 8px; background: none; text-overflow: ellipsis; }
+.nombre-editable:hover { border-color: #8b9499; }
+.nombre-editable:focus { border-color: #8b9499; background: #fff; }
+.fila-tipo { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--linea); padding: 4px 0; }
+.fila-tipo .suave { white-space: nowrap; }
+.fila-tipo select { width: 108px; border: 1px solid #c3cacd; border-radius: 5px; padding: 5px; background: #fff; }
+.fila-tipo.titulo { border: 0; margin: 0 0 10px -8px; }
+.fila-tipo.titulo .nombre-editable { font: 600 19px var(--letra-titulos); }
+.lista-partes { list-style: none; margin: 6px 0 0; padding: 0; }
+.lista-partes li { display: flex; align-items: center; border-bottom: 1px solid var(--linea); }
+.lista-partes li.elegida { background: var(--cielo-claro); }
+.lista-partes .ir { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 8px 4px; cursor: pointer; font-weight: 600; }
+.lista-partes .ir:hover { text-decoration: underline; }
+.lista-partes .ir .suave { font-size: 13px; font-weight: 400; }
+.lista-partes .ojo { font-size: 12.5px; }
+.con-ficha { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 26px; align-items: start; }
+.lienzo { position: relative; margin: 0 auto; background: #f4f6f7; border-radius: 10px; container-type: inline-size; touch-action: none; user-select: none; }
+.lienzo .dibujo, .lienzo > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lienzo line { stroke: #5f6468; stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.lienzo line.elegido { stroke: var(--enlace); stroke-width: 2.5; stroke-dasharray: none; }
+/* Ocupan lo mismo que en el PDF (ver _bosquejo_css.html), para ver si se pisan. */
+.propia .recuadro-bici { position: absolute; transform: translate(-50%, -50%); width: 24cqw; min-height: 8.3cqw; display: flex; align-items: center; gap: 1cqw; padding: .7cqw 1.1cqw .7cqw .7cqw; background: #fff; border: 1.5px solid #7d868b; border-radius: 1.4cqw; font-weight: 600; font-size: clamp(11px, 2cqw, 15px); line-height: 1.12; text-align: left; cursor: grab; }
+.recuadro-bici img { width: 6.4cqw; height: 6.4cqw; object-fit: contain; flex: none; pointer-events: none; }
+.recuadro-bici b { color: var(--gris); }
+.recuadro-bici span { min-width: 0; overflow-wrap: anywhere; }
+/* En una ventana chica la foto no deja lugar para el nombre. */
+@container (max-width: 560px) { .recuadro-bici img { display: none; } .propia .recuadro-bici { justify-content: center; } }
+.recuadro-bici:hover { border-color: var(--enlace); }
+.recuadro-bici.elegido { border-color: var(--enlace); box-shadow: 0 0 0 3px var(--cielo); z-index: 2; }
+.punto { position: absolute; width: 24px; height: 24px; margin: -12px; padding: 0; border: 0; border-radius: 50%; cursor: grab; background: radial-gradient(circle, #5f6468 0 4px, #fff 4.5px 7px, #5f6468 7.5px 8.5px, transparent 9px); }
+.punto.elegido { z-index: 3; background: radial-gradient(circle, var(--enlace) 0 5px, #fff 5.5px 8px, var(--enlace) 8.5px 10px, transparent 10.5px); }
+.pie-lienzo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.desplegable { position: relative; margin-bottom: 12px; }
+.desplegable > .boton { width: 100%; }
+.opciones { position: absolute; z-index: 5; top: calc(100% + 5px); left: 0; right: 0; background: #fff; border: 1px solid #9aa3a8; border-radius: 8px; box-shadow: 0 8px 26px rgb(0 0 0 / .18); padding: 12px; }
+.opciones p { font-weight: 600; }
+.opciones hr { border: 0; border-top: 1px solid var(--linea); margin: 10px 0; }
+.opciones .agregar { margin-top: 6px; }
+.opcion { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 5px; cursor: pointer; }
+.opcion:hover { background: var(--cielo-claro); }
+.ficha-parte { border: 1px solid var(--linea); border-radius: 10px; padding: 16px; }
+.ficha-parte section { border-top: 1px solid var(--linea); margin-top: 15px; padding-top: 13px; }
+.ficha-parte section .boton { margin-top: 6px; }
+.ficha-parte section .agregar .boton { margin-top: 0; }
+.ficha-parte .volver, .ficha-parte section > .icono { margin: 0 0 6px -6px; }
+.tilde { display: block; margin: 7px 0 3px; cursor: pointer; }
+.dos-columnas { display: grid; grid-template-columns: minmax(250px, 2fr) minmax(0, 3fr); border: 1px solid var(--linea); border-radius: 10px; max-width: 1040px; }
+.dos-columnas > div { padding: 16px; }
+.dos-columnas > div + div { border-left: 1px solid var(--linea); }
+.marcas { max-width: 800px; }
+.marcas > .suave { margin-bottom: 8px; }
+.marcas .agregar { max-width: 420px; }
+.marcas .boton, .dibujo-nuevo { position: relative; cursor: pointer; }
+.marcas input[type=file], .dibujo-nuevo input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.marcas .boton:focus-within, .dibujo-nuevo:focus-within { outline: 3px solid #2b8fc7; outline-offset: 2px; }
+.logo { width: 92px; height: 40px; flex: none; display: grid; place-items: center; background: #f4f6f7; border-radius: 5px; color: var(--gris); font-size: 13px; }
+.logo img { max-width: 84px; max-height: 34px; }
+.galeria { width: min(900px, 92vw); max-height: 88vh; border: 0; border-radius: 12px; padding: 22px 24px; overflow: auto; }
+.galeria::backdrop { background: rgb(0 0 0 / .45); }
+.galeria .cabecera { margin-bottom: 4px; }
+.galeria .cabecera h2 { font-size: 23px; margin-right: auto; }
+.dibujos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin: 16px 0; }
+.un-dibujo { border: 2px solid var(--linea); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.un-dibujo.elegido { border-color: var(--enlace); background: var(--cielo-claro); }
+.un-dibujo .ver { border: 0; padding: 0; background: #fff; border-radius: 6px; aspect-ratio: 1000 / 760; cursor: pointer; overflow: hidden; }
+.un-dibujo .ver img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.un-dibujo .fila-tipo { border: 0; padding: 0; }
+.un-dibujo .nombre-editable { font-weight: 600; }
+.en-uso { display: flex; align-items: center; gap: 8px; color: var(--enlace); font-weight: 600; padding: 10px 2px; }
+.dibujo-nuevo { border: 2px dashed #9aa3a8; border-radius: 10px; min-height: 210px; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; padding: 14px; font-weight: 600; }
+.dibujo-nuevo:hover { background: var(--cielo-claro); }
+.dibujo-nuevo .ic { width: 28px; height: 28px; }
+.dibujo-nuevo .suave { font-weight: 400; }
+@media (max-width: 1100px) {
+  .con-ficha { grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; }
+  .dos-columnas { grid-template-columns: 1fr; }
+  .dos-columnas > div + div { border-left: 0; border-top: 1px solid var(--linea); }
+}
 
 /* Diseño del catálogo con la vista previa al lado */
 .con-vista { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); gap: 28px; align-items: start; }

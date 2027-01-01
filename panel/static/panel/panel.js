@@ -53,17 +53,24 @@ window.addEventListener("pageshow", () => {
   });
 });
 
-function avisar(texto) {
-  let aviso = document.querySelector(".aviso-flotante");
-  if (!aviso) {
-    aviso = document.createElement("div");
-    aviso.className = "aviso-flotante";
-    aviso.setAttribute("role", "status");
-    document.body.append(aviso);
-  }
+// boton: { texto, hacer }, por ejemplo para deshacer.
+function avisar(texto, boton) {
+  document.querySelector(".aviso-flotante")?.remove();
+  const aviso = document.createElement("div");
+  aviso.className = "aviso-flotante";
+  aviso.setAttribute("role", "status");
   aviso.textContent = texto;
+  if (boton) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = boton.texto;
+    b.addEventListener("click", () => { aviso.remove(); boton.hacer(); });
+    aviso.append(b);
+  }
+  // Un recuadro abierto tapa todo lo demás: el aviso va adentro.
+  (document.querySelector("dialog[open]") || document.body).append(aviso);
   clearTimeout(avisar.reloj);
-  avisar.reloj = setTimeout(() => aviso.remove(), 4000);
+  avisar.reloj = setTimeout(() => aviso.remove(), boton ? 8000 : 4000);
 }
 
 function enviar(url, datos) {

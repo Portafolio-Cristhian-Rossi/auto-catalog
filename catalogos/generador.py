@@ -19,7 +19,7 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.text import slugify
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageOps
 
 from inventario.models import Producto, TamanoFicha
 from respaldos import respaldo
@@ -208,17 +208,18 @@ def logo_recortado(origen, clave):
 
 def imagen_de_pagina(imagen):
     """Copia en JPEG, del tamaño justo para una página A4, de una imagen de la biblioteca."""
-    if imagen is None:
-        return ""
-    origen = Path(imagen.imagen.path)
+    return foto_de_pagina(Path(imagen.imagen.path), f"pagina_{imagen.pk}") if imagen else ""
+
+
+def foto_de_pagina(origen, clave):
     if not origen.exists():
         return ""
     carpeta = Path(settings.MEDIA_ROOT) / CARPETA_FOTOS_PDF
     carpeta.mkdir(parents=True, exist_ok=True)
-    destino = carpeta / f"pagina_{imagen.pk}_{int(origen.stat().st_mtime)}_v{VERSION_FOTOS_PDF}.jpg"
+    destino = carpeta / f"{clave}_{int(origen.stat().st_mtime)}_v{VERSION_FOTOS_PDF}.jpg"
     if not destino.exists():
         with Image.open(origen) as im:
-            im = im.convert("RGBA")
+            im = ImageOps.exif_transpose(im).convert("RGBA")  # las del celular vienen giradas
             fondo = Image.new("RGB", im.size, "white")
             fondo.paste(im, mask=im.getchannel("A"))
             fondo.thumbnail((LADO_IMAGEN_PAGINA, LADO_IMAGEN_PAGINA))
@@ -445,7 +446,7 @@ def contexto(catalogo, diseno, paginas, secciones, productos):
         "imagen_portada": imagen_de_pagina(catalogo.portada),
         "estilo": estilo.para_plantilla(diseno),
         "textos_sobre_imagenes": diseno.textos_sobre_imagenes,
-        "bosquejo": bosquejo.para_pdf(diseno, secciones, imagen_de_pagina) if secciones else None,
+        "bosquejo": bosquejo.para_pdf(diseno, secciones, foto_de_pagina) if secciones else None,
     }
 
 

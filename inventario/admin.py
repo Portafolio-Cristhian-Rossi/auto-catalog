@@ -67,7 +67,7 @@ class TipoPiezaAdmin(admin.ModelAdmin):
     inlines = [AtributoInline]
 
     def response_post_save_change(self, request, obj):
-        return HttpResponseRedirect(f"{reverse('panel:partes')}#parte-{obj.sistema_id}")
+        return HttpResponseRedirect(f"{reverse('panel:estructura_partes')}?parte={obj.sistema_id}")
 
 
 @admin.register(Marca)
@@ -196,19 +196,17 @@ class ProductoAdmin(admin.ModelAdmin):
         "tipo_pieza__sistema",
         "tipo_pieza",
         "marca",
-        "etiquetas",
         ("grupo", admin.EmptyFieldListFilter),
     ]
     search_fields = ["codigo", "nombre", "vinetas", "grupo__nombre"]
     autocomplete_fields = ["marca", "grupo"]
-    filter_horizontal = ["etiquetas"]
     list_select_related = ["tipo_pieza__sistema", "marca", "grupo"]
     list_per_page = 50
     inlines = [FotoInline, ValorAtributoInline]
     fieldsets = [
         # El primero está siempre a la vista; los demás, en "Más opciones".
         (None, {"fields": ["nombre", ("codigo", "precio"), ("tipo_pieza", "en_stock"), "vinetas"]}),
-        ("Marca y estado", {"fields": ["marca", "estado", "fecha_alta", "etiquetas"]}),
+        ("Marca y estado", {"fields": ["marca", "estado", "fecha_alta"]}),
         ("Ficha en el catálogo", {"fields": ["grupo", "version", "tamano_ficha"]}),
         ("Revisión", {"fields": ["revisar", "nota_revision"]}),
     ]
@@ -237,7 +235,7 @@ class ProductoAdmin(admin.ModelAdmin):
             campo.help_text = "Una por línea."
             campo.widget.attrs["rows"] = 4
         if db_field.name == "tipo_pieza":
-            # Solo el "+": editar o borrar tipos se hace desde Configuración.
+            # Solo el "+": editar o borrar tipos se hace desde Estructura.
             campo.widget.can_change_related = campo.widget.can_view_related = False
             campo.widget.can_delete_related = False
         return campo

@@ -9,7 +9,8 @@ from respaldos.respaldo import Backup, ErrorDeRespaldo
 
 from .base import PruebaPanel, crear_producto
 
-MENU = ["panel:inicio", "panel:productos", "panel:catalogos", "panel:backups", "panel:configuracion", "panel:partes"]
+MENU = ["panel:inicio", "panel:productos", "panel:catalogos", "panel:backups", "panel:configuracion",
+        "panel:estructura", "panel:estructura_partes", "panel:estructura_marcas"]
 
 
 class Pantallas(PruebaPanel):
@@ -24,10 +25,8 @@ class Pantallas(PruebaPanel):
 
     def test_configuracion_enlaza_todo_lo_que_se_edita(self):
         r = self.client.get(reverse("panel:configuracion"))
-        for modelo in ("inventario_marca", "inventario_etiqueta",
-                       "inventario_grupoversiones", "catalogos_imagen"):
+        for modelo in ("inventario_grupoversiones", "catalogos_imagen"):
             self.assertContains(r, reverse(f"admin:{modelo}_changelist"))
-        self.assertContains(r, reverse("panel:partes"))
 
     def test_carpeta_de_backups(self):
         r = self.client.post(reverse("panel:carpeta_backups"), {"carpeta": "relativa"}, follow=True)

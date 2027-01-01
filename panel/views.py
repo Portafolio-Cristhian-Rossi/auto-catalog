@@ -14,7 +14,7 @@ from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonRespo
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
-from catalogos import alertas, bosquejo
+from catalogos import alertas
 from catalogos.models import CatalogoGenerado, DisenoCatalogo
 from escritorio import actualizador, pendientes, ventana
 from inventario.models import Producto, Sistema
@@ -48,15 +48,15 @@ def inicio(request):
         return redirect("panel:bienvenida")
 
     diseno = DisenoCatalogo.obtener()
-    puntos = {p.sistema_id: p for p in diseno.puntos.all()}
+    puntos = {p.sistema_id: p for p in diseno.dibujo.puntos.all()}
     partes = list(Sistema.objects.annotate(sin_stock=Count("tipos__productos", filter=SIN_STOCK)))
     for parte in partes:
         parte.punto = puntos.get(parte.pk)
     sin_stock = Producto.objects.sin_stock().order_by("nombre")
     return render(request, "panel/inicio.html", {
         "partes": partes,
-        "bici": bosquejo.url_de_imagen(diseno),
-        "proporcion": f"{bosquejo.proporcion(diseno):.4f}",
+        "bici": diseno.dibujo.url,
+        "proporcion": f"{diseno.dibujo.proporcion:.4f}",
         "catalogos": [alertas.estado(c) for c in alertas.catalogos_vigentes()],
         "sin_stock": sin_stock[:4],
         "total_sin_stock": sin_stock.count(),

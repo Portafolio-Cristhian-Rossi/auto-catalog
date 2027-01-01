@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, RegexValidator
 from django.db import models
+from django.templatetags.static import static
 from django.utils import timezone
 
 from inventario.models import Producto, Sistema
@@ -17,10 +18,9 @@ from . import whatsapp
 # Se usa cuando no se subió un logo.
 LOGOTIPO_LOCAL = "identidad/logotipo_*.svg"
 
-# Dibujo de la bici para el índice cuando no se eligió otra imagen (es nuestro: se versiona).
-BOSQUEJO_ESTANDAR = Path(__file__).parent / "static" / "catalogos" / "bosquejo_bici.svg"
-BOSQUEJO_ESTANDAR_URL = "catalogos/bosquejo_bici.svg"  # para {% static %}
-BOSQUEJO_ESTANDAR_PROPORCION = 1000 / 760  # ancho / alto del viewBox
+# Los dibujos de la bici que vienen con el programa (son nuestros: se versionan).
+CARPETA_BICIS = Path(__file__).parent / "static" / "catalogos" / "bicis"
+CARPETA_BICIS_URL = "catalogos/bicis/"  # para static()
 
 
 class Imagen(models.Model):
@@ -115,6 +115,38 @@ class Esquina(models.TextChoices):
     ABAJO_DERECHA = "bd", "Abajo a la derecha"
 
 
+class Dibujo(models.Model):
+    """Un dibujo o una foto de la bici para el índice. Cada uno tiene sus propios recuadros."""
+
+    nombre = models.CharField(max_length=80)
+    incluido = models.CharField(
+        max_length=20, blank=True, help_text="Archivo en CARPETA_BICIS; vacío si se subió."
+    )
+    archivo = models.FileField(upload_to="dibujos/", blank=True)
+    proporcion = models.FloatField("ancho / alto", default=1000 / 760)
+    usado = models.BooleanField(
+        default=False, help_text="Ya se eligió alguna vez: sus recuadros son los propios."
+    )
+    # Borrar es esconderlo: así se puede deshacer y reponer.
+    borrado = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["pk"]
+        verbose_name = "dibujo de la bici"
+        verbose_name_plural = "dibujos de la bici"
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def ruta(self):
+        return CARPETA_BICIS / f"{self.incluido}.svg" if self.incluido else Path(self.archivo.path)
+
+    @property
+    def url(self):
+        return static(f"{CARPETA_BICIS_URL}{self.incluido}.svg") if self.incluido else self.archivo.url
+
+
 class DisenoCatalogo(models.Model):
     """Identidad del catálogo. Hay una sola fila (ver obtener())."""
 
@@ -156,14 +188,10 @@ class DisenoCatalogo(models.Model):
         default=True,
         help_text="El índice muestra la bici con una etiqueta por sección que lleva a su capítulo.",
     )
-    imagen_indice = models.ForeignKey(
-        Imagen,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-        verbose_name="imagen del bosquejo",
-        help_text="Sin imagen, se usa el dibujo estándar de la bici.",
+    # El que está en uso. obtener() se ocupa de que siempre haya uno.
+    dibujo = models.ForeignKey(
+        Dibujo, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+        verbose_name="dibujo de la bici",
     )
     textos_sobre_imagenes = models.BooleanField(
         "escribir el título sobre las imágenes",
@@ -231,7 +259,12 @@ class DisenoCatalogo(models.Model):
 
     @classmethod
     def obtener(cls):
-        diseno, _ = cls.objects.get_or_create(pk=1)
+        diseno, _ = cls.objects.select_related("dibujo").get_or_create(pk=1)
+        if diseno.dibujo is None:
+            diseno.dibujo = Dibujo.objects.filter(incluido="clasica").first() or Dibujo.objects.create(
+                nombre="Clásica", incluido="clasica"
+            )
+            diseno.save(update_fields=["dibujo"])
         return diseno
 
     @property
@@ -243,15 +276,15 @@ class DisenoCatalogo(models.Model):
 
 
 class PuntoBosquejo(models.Model):
-    """Dónde va cada sección en el bosquejo de la bici del índice.
+    """Dónde va el recuadro de cada sección en un dibujo de la bici.
 
     Las posiciones son porcentajes del ancho y del alto de la imagen, así el bosquejo
     sale igual en el editor y en el PDF. La etiqueta es un link al capítulo; si la
     sección corresponde a una parte de la bici, una línea une la etiqueta con esa parte.
     """
 
-    diseno = models.ForeignKey(DisenoCatalogo, on_delete=models.CASCADE, related_name="puntos")
-    sistema = models.OneToOneField(Sistema, on_delete=models.CASCADE, related_name="punto_bosquejo")
+    dibujo = models.ForeignKey(Dibujo, on_delete=models.CASCADE, related_name="puntos")
+    sistema = models.ForeignKey(Sistema, on_delete=models.CASCADE, related_name="puntos")
     etiqueta_x = models.FloatField(default=50)
     etiqueta_y = models.FloatField(default=50)
     # Sin parte (por ejemplo "Taller"), la etiqueta va sola, sin línea.
@@ -260,6 +293,9 @@ class PuntoBosquejo(models.Model):
 
     class Meta:
         ordering = ["sistema__orden"]
+        constraints = [
+            models.UniqueConstraint(fields=["dibujo", "sistema"], name="un_recuadro_por_dibujo")
+        ]
         verbose_name = "punto del bosquejo"
         verbose_name_plural = "puntos del bosquejo"
 

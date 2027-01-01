@@ -1,6 +1,6 @@
-from django.urls import path, re_path
+from django.urls import path
 
-from . import partes, views
+from . import estructura, views
 
 app_name = "panel"
 urlpatterns = [
@@ -16,11 +16,10 @@ urlpatterns = [
     path("backups/<str:nombre>/restaurar/", views.restaurar, name="restaurar"),
     path("backups/<str:nombre>/descargar/", views.descargar_backup, name="descargar_backup"),
     path("configuracion/", views.configuracion, name="configuracion"),
-    path("configuracion/partes/", partes.partes, name="partes"),
-    path("configuracion/partes/agregar/", partes.agregar, name="agregar_parte"),
-    path("configuracion/partes/ordenar/", partes.ordenar, name="ordenar_partes"),
-    re_path(r"^configuracion/partes/(?P<clase>parte|hijo)/(?P<pk>\d+)/renombrar/$", partes.renombrar, name="renombrar_parte"),
-    re_path(r"^configuracion/partes/(?P<clase>parte|hijo)/(?P<pk>\d+)/borrar/$", partes.borrar, name="borrar_parte"),
+    path("estructura/", estructura.pantalla, {"cual": "bici"}, name="estructura"),
+    path("estructura/partes/", estructura.pantalla, {"cual": "partes"}, name="estructura_partes"),
+    path("estructura/marcas/", estructura.pantalla, {"cual": "marcas"}, name="estructura_marcas"),
+    path("estructura/<slug:cual>/guardar/", estructura.accion, name="estructura_accion"),
     path("bienvenida/", views.bienvenida, name="bienvenida"),
     path("bienvenida/empezar/", views.empezar_vacio, name="empezar_vacio"),
     path("actualizar/", views.actualizar, name="actualizar"),

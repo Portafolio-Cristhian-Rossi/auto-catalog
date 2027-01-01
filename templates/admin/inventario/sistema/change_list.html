@@ -1,7 +1,0 @@
-{% extends "admin/change_list.html" %}
-
-{# Desde Sistemas se llega al bosquejo de la bici del índice. #}
-{% block object-tools-items %}
-<li><a href="{% url 'admin:catalogos_bosquejo' %}">Bosquejo del índice</a></li>
-{{ block.super }}
-{% endblock %}

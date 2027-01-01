@@ -10,7 +10,7 @@ from django.utils.safestring import mark_safe
 
 from inventario.models import Sistema
 
-from . import alertas, editor_bosquejo, vista_previa
+from . import alertas, vista_previa
 from .generador import ErrorDeGeneracion, generar
 from .models import AperturaSeccion, CatalogoGenerado, DisenoCatalogo, Imagen, ItemCatalogo
 from .widgets import SelectorDeImagen
@@ -114,7 +114,7 @@ class DisenoCatalogoAdmin(admin.ModelAdmin):
         ("Portada", {
             "classes": ["collapse", "ver-portada"], "fields": ["portada", "textos_sobre_imagenes"],
         }),
-        ("Índice", {"classes": ["collapse", "ver-indice"], "fields": ["bosquejo_del_indice"]}),
+        ("Índice", {"classes": ["collapse", "ver-indice"], "fields": ["indice_con_bosquejo", "recuadros_de_la_bici"]}),
     ]
     # Lo que "Volver al aspecto original" repone.
     ASPECTO = [
@@ -122,15 +122,10 @@ class DisenoCatalogoAdmin(admin.ModelAdmin):
         "distribucion", "borde", "esquinas", "nuevo_texto", "nuevo_color", "nuevo_forma",
         "nuevo_esquina", "sin_stock_texto", "sin_stock_color", "sin_stock_forma", "sin_stock_esquina",
     ]
-    readonly_fields = ["logo_en_uso", "bosquejo_del_indice"]
+    readonly_fields = ["logo_en_uso", "recuadros_de_la_bici"]
 
     def get_urls(self):
         return [
-            path(
-                "bosquejo/",
-                self.admin_site.admin_view(lambda request: editor_bosquejo.editar(self, request)),
-                name="catalogos_bosquejo",
-            ),
             path(
                 "vista-previa/",
                 self.admin_site.admin_view(self.vista_previa),
@@ -173,14 +168,10 @@ class DisenoCatalogoAdmin(admin.ModelAdmin):
             campo.widget.attrs["data-original"] = db_field.default
         return campo
 
-    @admin.display(description="bosquejo del índice")
-    def bosquejo_del_indice(self, obj):
-        estado = "se muestra" if obj.indice_con_bosquejo else "no se muestra"
-        return format_html(
-            '<a class="button" href="{}">Editar el bosquejo de la bici</a>'
-            '<br><span style="color:var(--body-quiet-color)">La bici con las secciones del índice ({}).</span>',
-            reverse("admin:catalogos_bosquejo"), estado,
-        )
+    @admin.display(description="el dibujo y sus recuadros")
+    def recuadros_de_la_bici(self, obj):
+        return format_html('Se acomodan en <a href="{}">Estructura</a>.', reverse("panel:estructura"))
+
     inlines = [AperturaSeccionInline]
 
     def has_add_permission(self, request):

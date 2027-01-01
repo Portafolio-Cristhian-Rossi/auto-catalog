@@ -15,7 +15,7 @@ from django.utils.html import escape
 from inventario.models import GrupoVersiones, Producto, Sistema, TipoPieza
 
 from . import estilo, generador
-from .models import BOSQUEJO_ESTANDAR, BOSQUEJO_ESTANDAR_URL, CatalogoGenerado
+from .models import CARPETA_BICIS, CARPETA_BICIS_URL, CatalogoGenerado
 
 PRODUCTOS_POR_SECCION = 6
 
@@ -109,5 +109,5 @@ def _para_el_navegador(texto):
     media = escape(Path(settings.MEDIA_ROOT).as_uri())
     return (
         texto.replace(media + "/", "/" + settings.MEDIA_URL.lstrip("/"))
-        .replace(escape(BOSQUEJO_ESTANDAR.as_uri()), static(BOSQUEJO_ESTANDAR_URL))
+        .replace(escape(CARPETA_BICIS.as_uri()) + "/", static(CARPETA_BICIS_URL))
     )

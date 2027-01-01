@@ -1,17 +1,11 @@
 """El bosquejo de la bici del índice: una imagen con una etiqueta por sección.
 
-Lo usan el PDF y el editor del panel con la misma plantilla (_bosquejo.html): las
-posiciones son porcentajes de la imagen y los tamaños de las etiquetas, unidades
-relativas al ancho del bosquejo (cqw), así que lo que se acomoda en el editor es lo que
-sale impreso.
+Las posiciones son porcentajes de la imagen y los tamaños de las etiquetas, unidades
+relativas al ancho del bosquejo (cqw). En Estructura los recuadros ocupan lo mismo, así
+que lo que se acomoda ahí es lo que sale impreso.
 """
 
 from dataclasses import dataclass
-
-from django.templatetags.static import static
-from PIL import Image as ImagenPIL
-
-from .models import BOSQUEJO_ESTANDAR, BOSQUEJO_ESTANDAR_PROPORCION, BOSQUEJO_ESTANDAR_URL
 
 # Lugar máximo del bosquejo en la página del índice (mm).
 ANCHO_MAXIMO = 182
@@ -30,7 +24,6 @@ class Etiqueta:
     etiqueta_y: float = 50
     parte_x: float | None = None
     parte_y: float | None = None
-    visible: bool = True
 
     @property
     def tiene_parte(self):
@@ -54,21 +47,6 @@ class Etiqueta:
         return f"{self.parte_y:.2f}" if self.parte_y is not None else ""
 
 
-def proporcion(diseno):
-    """Ancho / alto de la imagen del bosquejo."""
-    if diseno.imagen_indice:
-        with ImagenPIL.open(diseno.imagen_indice.imagen.path) as im:
-            return im.width / im.height
-    return BOSQUEJO_ESTANDAR_PROPORCION
-
-
-def url_de_imagen(diseno):
-    """Para el editor (navegador)."""
-    if diseno.imagen_indice:
-        return diseno.imagen_indice.imagen.url
-    return static(BOSQUEJO_ESTANDAR_URL)
-
-
 def medidas_en_pagina(prop):
     """Ancho, alto y margen izquierdo (mm) del bosquejo centrado en la página A4."""
     ancho = min(ANCHO_MAXIMO, ALTO_MAXIMO * prop)
@@ -76,14 +54,15 @@ def medidas_en_pagina(prop):
     return ancho, alto, (210 - ancho) / 2
 
 
-def para_pdf(diseno, secciones, imagen_de_pagina):
+def para_pdf(diseno, secciones, preparar_imagen):
     """Lo que necesita la página del índice, o None si va sin bosquejo.
 
-    imagen_de_pagina: la función del generador que prepara una imagen de la biblioteca.
+    preparar_imagen: la función del generador que achica una foto al tamaño de la página.
     """
     if not diseno.indice_con_bosquejo:
         return None
-    puntos = {p.sistema_id: p for p in diseno.puntos.all()}
+    dibujo = diseno.dibujo
+    puntos = {p.sistema_id: p for p in dibujo.puntos.all()}
     etiquetas = []
     for seccion in secciones:
         punto = puntos.get(seccion.sistema.pk)
@@ -103,13 +82,9 @@ def para_pdf(diseno, secciones, imagen_de_pagina):
                 parte_y=punto.parte_y,
             )
         )
-    prop = proporcion(diseno)
-    ancho, alto, izquierda = medidas_en_pagina(prop)
-    imagen = (
-        imagen_de_pagina(diseno.imagen_indice)
-        if diseno.imagen_indice
-        else BOSQUEJO_ESTANDAR.as_uri()
-    )
+    ancho, alto, izquierda = medidas_en_pagina(dibujo.proporcion)
+    es_svg = dibujo.ruta.suffix.lower() == ".svg"
+    imagen = dibujo.ruta.as_uri() if es_svg else preparar_imagen(dibujo.ruta, f"dibujo_{dibujo.pk}")
     return {
         "imagen": imagen,
         "etiquetas": etiquetas,
