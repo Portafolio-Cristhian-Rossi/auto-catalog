@@ -15,7 +15,7 @@ MENU = ["panel:inicio", "panel:productos", "panel:catalogos", "panel:backups", "
 
 class Pantallas(PruebaPanel):
     def test_todas_abren_vacias_y_con_datos(self):
-        urls = [reverse(u) for u in MENU] + ["/admin/catalogos/catalogogenerado/add/"]
+        urls = [reverse(u) for u in MENU]
         for vuelta in range(2):
             for url in urls:
                 with self.subTest(url=url, vuelta=vuelta):
@@ -35,7 +35,6 @@ class Pantallas(PruebaPanel):
                 reverse("admin:inventario_tipopieza_change", args=[tipo.pk]),
             reverse("admin:catalogos_imagen_changelist"): reverse("panel:diseno"),
             reverse("admin:catalogos_imagen_add"): reverse("panel:diseno"),
-            reverse("admin:catalogos_catalogogenerado_add"): reverse("panel:catalogos"),
         }
         for url, destino in casos.items():
             with self.subTest(url=url):

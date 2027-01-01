@@ -1,5 +1,6 @@
 """Catálogos PDF emitidos, la foto de qué productos llevaba cada uno y su diseño."""
 
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from django import forms
@@ -332,6 +333,7 @@ class CatalogoGenerado(models.Model):
     class Tipo(models.TextChoices):
         COMPLETO = "completo", "Completo"
         NOVEDADES = "novedades", "Novedades"
+        SELECCION = "seleccion", "Una parte del inventario"
 
     tipo = models.CharField(max_length=10, choices=Tipo, default=Tipo.COMPLETO)
     titulo = models.CharField(
@@ -357,6 +359,10 @@ class CatalogoGenerado(models.Model):
         verbose_name="imagen de portada",
         help_text="Sin imagen, la portada se arma con fotos de productos.",
     )
+    # Con qué se hizo. Los anteriores a la versión 1.2 no lo tienen: ver con_opciones.
+    opciones = models.JSONField(default=dict, blank=True)
+    # Ver disenos.py. Vacío en los anteriores a la versión 1.2.
+    diseno = models.JSONField("diseño", null=True, blank=True)
 
     class Meta:
         ordering = ["-generado"]
@@ -371,6 +377,32 @@ class CatalogoGenerado(models.Model):
         if self.tipo == self.Tipo.NOVEDADES:
             return f"Novedades {MESES[fecha.month - 1]} {fecha.year}"
         return f"Catálogo {fecha.year}"
+
+    @property
+    def con_opciones(self):
+        """Todas las opciones, con lo de siempre en las que no se eligieron."""
+        # Las novedades suelen ser pocas: van sin índice ni aperturas, todo seguido.
+        largo = self.tipo != self.Tipo.NOVEDADES
+        return {
+            "dias": settings.DIAS_PRODUCTO_NUEVO,  # de las novedades
+            "partes": [],  # de la selección: ids de Sistema
+            "marca": None,  # de la selección
+            "sacados": [],  # ids de Producto
+            "precios": "con",  # "con", "sin" o "ajuste"
+            "ajuste": 0,  # porcentaje
+            "portada": True,
+            "indice": largo,
+            "aperturas": largo,
+        } | self.opciones
+
+    def precio_publicado(self, precio):
+        """El precio con el que sale un producto en este catálogo; None si no se muestra."""
+        opciones = self.con_opciones
+        if precio is None or opciones["precios"] == "sin":
+            return None
+        if opciones["precios"] == "ajuste":
+            precio = precio * (100 + opciones["ajuste"]) / 100
+        return Decimal(precio).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 class ItemCatalogo(models.Model):

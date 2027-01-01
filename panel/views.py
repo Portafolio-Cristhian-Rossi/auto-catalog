@@ -1,4 +1,4 @@
-"""Las pantallas propias, salvo Estructura e Inventario, que tienen su módulo."""
+"""Las pantallas propias, salvo las que tienen su módulo."""
 
 import uuid
 from pathlib import Path
@@ -12,7 +12,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from catalogos import alertas
-from catalogos.models import CatalogoGenerado, DisenoCatalogo
+from catalogos.models import DisenoCatalogo
 from escritorio import actualizador, pendientes, ventana
 from inventario.models import Producto, Sistema
 from respaldos import respaldo
@@ -63,18 +63,6 @@ def bienvenida(request):
 def empezar_vacio(request):
     marca_bienvenida().touch()
     return redirect("panel:inicio")
-
-
-# --- Catálogos ------------------------------------------------------------------------
-
-
-@require_GET
-def catalogos(request):
-    vigentes = {c.pk: alertas.estado(c) for c in alertas.catalogos_vigentes()}
-    lista = list(CatalogoGenerado.objects.annotate(cantidad=Count("items")).order_by("-generado"))
-    for c in lista:
-        c.situacion = vigentes.get(c.pk)  # None: lo reemplazó uno más nuevo
-    return render(request, "panel/catalogos.html", {"catalogos": lista})
 
 
 # --- Backups --------------------------------------------------------------------------

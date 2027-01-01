@@ -7,6 +7,40 @@
 const ic = (n) => `<svg class="ic" aria-hidden="true"><use href="#ic-${n}"/></svg>`;
 const e = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// Nombre, color principal, del precio y del fondo.
+const COMBINACIONES = [
+  ["Clásico", "#d62828", "#bfe6fa", "#ffffff"], ["Mar", "#0b5f8d", "#ffe08a", "#ffffff"],
+  ["Monte", "#2f6b3a", "#f3dfa2", "#ffffff"], ["Noche", "#f59f00", "#ffe08a", "#1d2126"],
+  ["Arena", "#a4501f", "#f4d6b0", "#fbf6ee"], ["Sobrio", "#3d464b", "#e3e8ea", "#ffffff"],
+];
+
+// --- Una página del catálogo en la pantalla ---
+// Va en un shadow DOM: su CSS y el de la pantalla no se mezclan. Devuelve el estilo y el
+// cuerpo cuando las fotos están listas: así no parpadea.
+async function armarHoja(texto, css = "") {
+  const doc = new DOMParser().parseFromString(texto, "text/html");
+  const estilo = document.createElement("style");
+  estilo.textContent = [...doc.querySelectorAll("style")].map((s) => s.textContent).join("\n")
+    .replace(":root {", ":host {").replace("\nbody {", "\n.cuerpo {") + ".cuerpo { transform-origin: 0 0; width: 210mm; }" + css;
+  const cuerpo = document.createElement("div");
+  cuerpo.className = `cuerpo ${doc.body.className}`;
+  cuerpo.append(...[...doc.body.children].map((x) => document.importNode(x, true)));
+  await Promise.race([
+    Promise.all([...cuerpo.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))),
+    new Promise((listo) => setTimeout(listo, 1500)),
+  ]);
+  return [estilo, cuerpo];
+}
+
+// La página ocupa el ancho que haya.
+function medirHoja(hoja) {
+  const cuerpo = hoja.shadowRoot.querySelector(".cuerpo");
+  if (!cuerpo?.offsetWidth) return;
+  const zoom = hoja.clientWidth / cuerpo.offsetWidth;
+  cuerpo.style.transform = `scale(${zoom})`;
+  hoja.style.height = `${cuerpo.firstElementChild.offsetHeight * zoom}px`;
+}
+
 // direccion: a dónde se mandan los cambios, con ACCION en lugar del nombre de la acción.
 // dibujar(): pone el html. recibir(estado): guarda el nuevo y devuelve el que había.
 function crearPantalla({ direccion, dibujar, recibir }) {

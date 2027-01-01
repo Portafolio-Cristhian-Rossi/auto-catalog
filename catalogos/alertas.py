@@ -38,10 +38,9 @@ def cambios(catalogo):
             resultado.append(Cambio(item, "ahora está sin stock", True))
         elif not item.en_stock and p.en_stock:
             resultado.append(Cambio(item, "volvió a haber stock", False))
-        if item.precio != p.precio:
-            resultado.append(
-                Cambio(item, f"precio: {precio(item.precio)} → {precio(p.precio)}", False)
-            )
+        de_hoy = catalogo.precio_publicado(p.precio)
+        if item.precio != de_hoy:
+            resultado.append(Cambio(item, f"precio: {precio(item.precio)} → {precio(de_hoy)}", False))
     return resultado
 
 
@@ -51,10 +50,11 @@ def precio(valor):
 
 def productos_que_faltan(catalogo):
     """Productos que hoy entrarían en el catálogo y no están (dados de alta después)."""
-    from .generador import productos_para
+    from .generador import consulta_de_productos
 
     incluidos = set(catalogo.items.values_list("producto_id", flat=True))
-    return [p for p in productos_para(catalogo) if p.pk not in incluidos]
+    hoy = consulta_de_productos(catalogo).prefetch_related(None)
+    return [p for p in hoy if p.pk not in incluidos]
 
 
 def catalogos_vigentes():

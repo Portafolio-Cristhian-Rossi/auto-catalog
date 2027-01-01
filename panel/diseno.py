@@ -14,6 +14,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
 from catalogos import dibujos, estilo, vista_previa
+from catalogos.disenos import ASPECTO
 from catalogos.models import AperturaSeccion, CatalogoGenerado, DisenoCatalogo, Imagen, Letra
 from inventario.models import Sistema
 
@@ -21,12 +22,6 @@ from .acciones import objeto, responder
 
 ARCHIVOS = ["logo", "nuevo_imagen", "sin_stock_imagen"]
 SI_O_NO = ["indice_con_bosquejo", "textos_sobre_imagenes"]
-# Lo que repone "Volver al aspecto original".
-ASPECTO = [
-    "color_principal", "color_precio", "color_fondo", "color_whatsapp", "letra", "tamano_letra",
-    "distribucion", "borde", "esquinas", "nuevo_texto", "nuevo_color", "nuevo_forma",
-    "nuevo_esquina", "sin_stock_texto", "sin_stock_color", "sin_stock_forma", "sin_stock_esquina",
-]
 CAMBIABLES = ["nombre_negocio", "whatsapp", *SI_O_NO, *ASPECTO]
 # Se prueba mucho hasta que gusta: se puede volver varios pasos atrás.
 MAXIMO_PASOS = 30
@@ -70,7 +65,7 @@ def accion(request, cual):
 
 
 # --- Deshacer ---
-def _foto(diseno):
+def foto(diseno):
     """Cómo está el diseño. El dibujo de la bici no va: se elige en Estructura."""
     return {
         "campos": {c: getattr(diseno, c) for c in CAMBIABLES}
@@ -80,7 +75,7 @@ def _foto(diseno):
     }
 
 
-def _anotar(request, antes, imagenes=(), creada=None, catalogos=()):
+def anotar(request, antes, imagenes=(), creada=None, catalogos=()):
     """Un paso para deshacer. imagenes: las que se van a borrar o cambiar, como están ahora."""
     paso = antes | {
         "imagenes": serializers.serialize("json", imagenes),
@@ -125,15 +120,15 @@ def cambiar(request, datos):
     if not campos or set(campos) - set(CAMBIABLES):
         raise Http404
     diseno = DisenoCatalogo.obtener()
-    antes = _foto(diseno)
+    antes = foto(diseno)
     for c in campos:
         setattr(diseno, c, datos[c] == "1" if c in SI_O_NO else datos[c].strip())
     diseno.clean_fields(exclude=[f.name for f in diseno._meta.fields if f.name not in campos])
     if "whatsapp" in campos:
         diseno.clean()
-    if _foto(diseno) != antes:
+    if foto(diseno) != antes:
         diseno.save()
-        _anotar(request, antes)
+        anotar(request, antes)
     return ""
 
 
@@ -154,11 +149,11 @@ def archivo(request, datos):
             )(subido)
         subido = dibujos.validar_foto(subido)
     diseno = DisenoCatalogo.obtener()
-    antes = _foto(diseno)
+    antes = foto(diseno)
     setattr(diseno, campo, subido or "")
     diseno.save()
-    if _foto(diseno) != antes:
-        _anotar(request, antes)
+    if foto(diseno) != antes:
+        anotar(request, antes)
     return ""
 
 
@@ -178,10 +173,10 @@ def imagen(request, datos):
     """La de la portada o la de una sección; vacía, la página se arma con fotos de productos."""
     elegida = objeto(Imagen, datos["imagen"]) if datos.get("imagen") else None
     diseno = DisenoCatalogo.obtener()
-    antes = _foto(diseno)
+    antes = foto(diseno)
     _poner_imagen(diseno, datos.get("donde", ""), elegida)
-    if _foto(diseno) != antes:
-        _anotar(request, antes)
+    if foto(diseno) != antes:
+        anotar(request, antes)
     return ""
 
 
@@ -189,10 +184,10 @@ def subir_imagen(request, datos):
     subida = dibujos.validar_foto(request.FILES.get("archivo"))
     nombre = re.sub(r"\.[^.]+$", "", subida.name)[:80].strip() or "Imagen"
     diseno = DisenoCatalogo.obtener()
-    antes = _foto(diseno)
+    antes = foto(diseno)
     nueva = Imagen.objects.create(nombre=nombre, imagen=subida)
     _poner_imagen(diseno, datos.get("donde", ""), nueva)
-    _anotar(request, antes, creada=nueva)
+    anotar(request, antes, creada=nueva)
     return ""
 
 
@@ -202,7 +197,7 @@ def nombre_imagen(request, datos):
     if not nombre:
         raise ValidationError("Escribí un nombre.")
     if nombre != i.nombre:
-        _anotar(request, _foto(DisenoCatalogo.obtener()), imagenes=[i])
+        anotar(request, foto(DisenoCatalogo.obtener()), imagenes=[i])
         i.nombre = nombre[:80]
         i.save()
     return ""
@@ -210,8 +205,8 @@ def nombre_imagen(request, datos):
 
 def borrar_imagen(request, datos):
     i = objeto(Imagen, datos.get("imagen"))
-    _anotar(
-        request, _foto(DisenoCatalogo.obtener()), imagenes=[i],
+    anotar(
+        request, foto(DisenoCatalogo.obtener()), imagenes=[i],
         catalogos=CatalogoGenerado.objects.filter(portada=i).values_list("pk", flat=True),
     )
     i.delete()
@@ -220,13 +215,13 @@ def borrar_imagen(request, datos):
 
 def original(request, datos):
     diseno = DisenoCatalogo.obtener()
-    antes = _foto(diseno)
+    antes = foto(diseno)
     for c in ASPECTO:
         setattr(diseno, c, diseno._meta.get_field(c).default)
     diseno.nuevo_imagen = diseno.sin_stock_imagen = ""
-    if _foto(diseno) != antes:
+    if foto(diseno) != antes:
         diseno.save()
-        _anotar(request, antes)
+        anotar(request, antes)
     return "Volvió el aspecto original. Tu nombre, logo, WhatsApp e imágenes siguen igual."
 
 

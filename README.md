@@ -33,9 +33,12 @@ puede hacerlo, no actualiza. Al desinstalar quedan `data\` y `backups\`.
   guarda solo, y lo que se borra o se cambia en grupo se puede deshacer. El stock es
   sí o no, no una cantidad: es un requisito de esta realidad, donde se sabe si algo está
   o no está, pero no cuántos quedan.
-- **Catálogos:** *completo* (portada, índice con links, una apertura por sección y las
-  fichas) o *novedades* (lo dado de alta en los últimos 30 días). Cada catálogo guarda
-  los precios y el stock con los que salió, y avisa cuando quedó desactualizado.
+- **Catálogos:** con todos los productos, con las novedades o con las partes de la bici y la
+  marca que se elijan. Pueden salir con los precios del inventario, con un porcentaje de más o
+  de menos, o sin precios; y con portada, índice con links y una apertura por sección, o sin
+  ellos. Las páginas se ven mientras se elige. Cada catálogo guarda su diseño, sus opciones y
+  los precios y el stock con los que salió: avisa cuando quedó desactualizado y sirve de punto
+  de partida para otro. La lista se filtra por fecha, contenido, diseño y estado.
 - **Diseño:** el nombre y el logo del negocio, los colores, la letra, la distribución de los
   recuadros, los sellos de nuevo y de sin stock, la portada y la imagen de cada sección. Se
   toca en la página lo que se quiere cambiar y se ve al momento cómo queda.

@@ -38,7 +38,6 @@ document.addEventListener("DOMContentLoaded", () => {
   // --- La hoja ---
   // Va en un shadow DOM: su CSS y el de la pantalla no se mezclan.
   const CONTORNOS = `
-    .cuerpo { transform-origin: 0 0; width: 210mm; }
     .cuerpo * { cursor: pointer; }
     .toca { outline: .7mm dashed #2b8fc7 !important; outline-offset: .6mm; }
     .elegido { outline: .8mm solid #0b5f8d !important; outline-offset: .6mm; }
@@ -70,34 +69,17 @@ document.addEventListener("DOMContentLoaded", () => {
       $("#pista").textContent = "No se pudo mostrar la página. Probá de nuevo.";
       return;
     }
-    const doc = new DOMParser().parseFromString(texto, "text/html");
-    const estilo = document.createElement("style");
-    estilo.textContent = [...doc.querySelectorAll("style")].map((s) => s.textContent).join("\n")
-      .replace(":root {", ":host {").replace("\nbody {", "\n.cuerpo {") + CONTORNOS;
-    const nuevo = document.createElement("div");
-    nuevo.className = `cuerpo ${doc.body.className}`;
-    nuevo.append(...[...doc.body.children].map((x) => document.importNode(x, true)));
-    // Se cambia cuando las fotos están listas: así no parpadea.
-    await Promise.race([
-      Promise.all([...nuevo.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))),
-      new Promise((listo) => setTimeout(listo, 1500)),
-    ]);
+    const partes = await armarHoja(texto, CONTORNOS);
     if (este !== pedido) return;
     if (arrastrando) { mostrada = ""; return; }
-    cuerpo = nuevo;
-    sombra.replaceChildren(estilo, cuerpo);
+    cuerpo = partes[1];
+    sombra.replaceChildren(...partes);
     hoja.classList.toggle("entera", pagina === "portada" || pagina === "secciones");
     marcar();
-    medir();
+    medirHoja(hoja);
   }
 
-  function medir() {
-    if (!cuerpo) return;
-    const zoom = hoja.clientWidth / cuerpo.offsetWidth;
-    cuerpo.style.transform = `scale(${zoom})`;
-    hoja.style.height = `${cuerpo.firstElementChild.offsetHeight * zoom}px`;
-  }
-  new ResizeObserver(medir).observe(hoja);
+  new ResizeObserver(() => medirHoja(hoja)).observe(hoja);
 
   // Qué es cada cosa de la página: gana la primera que coincide.
   const TOCAR = [
@@ -217,12 +199,6 @@ document.addEventListener("DOMContentLoaded", () => {
     sin_stock: { nombre: "Aviso de sin stock", icono: "sin-stock", en: ["productos"], dice: () => (estado.archivos.sin_stock_imagen ? "imagen propia" : estado.valores.sin_stock_texto) },
     whatsapp: { nombre: "Botón de WhatsApp", icono: "whatsapp", en: PAGINAS, dice: () => (estado.valores.whatsapp ? "activado" : "apagado") },
   };
-  // Nombre, color principal, del precio y del fondo.
-  const COMBINACIONES = [
-    ["Clásico", "#d62828", "#bfe6fa", "#ffffff"], ["Mar", "#0b5f8d", "#ffe08a", "#ffffff"],
-    ["Monte", "#2f6b3a", "#f3dfa2", "#ffffff"], ["Noche", "#f59f00", "#ffe08a", "#1d2126"],
-    ["Arena", "#a4501f", "#f4d6b0", "#fbf6ee"], ["Sobrio", "#3d464b", "#e3e8ea", "#ffffff"],
-  ];
   const DE_SELLO = ["#d62828", "#f59f00", "#2f6b3a", "#0b5f8d", "#5b3a8c", "#1d1d1d", "#6b6b6b"];
   const COLORES = {
     color_principal: ["#d62828", "#a4501f", "#f59f00", "#2f6b3a", "#0b7a5b", "#0b5f8d", "#5b3a8c", "#1d1d1d"],

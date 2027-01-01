@@ -1,16 +1,11 @@
 {% extends "panel/marco.html" %}
+{% load static %}
 {% block contenido %}
-<header class="cabecera"><h1>Catálogos</h1><a class="boton principal" href="{% url 'admin:catalogos_catalogogenerado_add' %}"><svg class="ic" aria-hidden="true"><use href="#ic-catalogo"/></svg>Generar catálogo</a></header>
-{% for c in catalogos %}
-<article class="renglon">
-  <div><h2>{{ c }}</h2>
-    <p class="suave">{{ c.get_tipo_display }}, generado el {{ c.generado|date:"d/m/Y H:i" }}. {{ c.cantidad }} productos en {{ c.paginas }} páginas.</p>
-    {% if c.situacion.desactualizado %}<p class="{% if c.situacion.graves %}mal{% else %}ojo{% endif %}">Quedó viejo: {{ c.situacion.resumen }}.</p>{% endif %}
-  </div>
-  {% if not c.situacion %}<span class="suave">Reemplazado</span>{% elif not c.situacion.desactualizado %}<span class="bien">Al día</span>{% else %}
-  <form method="post" action="{% url 'admin:catalogos_catalogogenerado_regenerar' c.pk %}" data-ocupado="Armando el PDF…">{% csrf_token %}<input type="hidden" name="volver" value="{% url 'panel:catalogos' %}"><button class="boton"><svg class="ic" aria-hidden="true"><use href="#ic-actualizar"/></svg>Generar uno al día</button></form>{% endif %}
-  <a class="con-icono" href="{% url 'admin:catalogos_catalogogenerado_change' c.pk %}"><svg class="ic" aria-hidden="true"><use href="#ic-detalle"/></svg>Detalle</a>
-  {% if c.archivo %}<a class="boton" href="{{ c.archivo.url }}" target="_blank"><svg class="ic" aria-hidden="true"><use href="#ic-abrir"/></svg>Abrir PDF</a>{% endif %}
-</article>
-{% empty %}<p class="vacio">Todavía no generaste ningún catálogo.</p>{% endfor %}
+{% csrf_token %}
+<div id="catalogos" data-accion="{% url 'panel:catalogos_accion' 'ACCION' %}" data-vista="{% url 'panel:catalogos_vista' %}" data-direccion="{% url 'panel:catalogos' %}"></div>
+<dialog class="ocupado" id="armando"><p role="status"><svg class="ic" aria-hidden="true"><use href="#ic-catalogo"/></svg>Armando el PDF…</p><p class="suave">Tarda unos segundos.</p></dialog>
+{{ estado|json_script:"estado" }}
+<script src="{% static 'panel/pantalla.js' %}" defer></script>
+<script src="{% static 'panel/desplegable.js' %}" defer></script>
+<script src="{% static 'panel/catalogos.js' %}" defer></script>
 {% endblock %}

@@ -38,7 +38,7 @@ document.addEventListener("submit", (e) => {
     return;
   }
   const boton = e.submitter;
-  const texto = form.dataset.ocupado || (boton && boton.dataset.ocupadoBoton);
+  const texto = form.dataset.ocupado;
   if (!boton || !texto) return;
   boton.dataset.antes = boton.innerHTML;
   boton.textContent = texto;

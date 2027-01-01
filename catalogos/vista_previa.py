@@ -48,6 +48,23 @@ def html(diseno, aperturas, pagina):
     return _para_el_navegador(render_to_string("catalogos/catalogo.html", contexto))
 
 
+def de_catalogo(catalogo, pagina):
+    """Una página de un catálogo por generar. pagina: el número, o "productos" para la primera con fichas."""
+    diseno, paginas, secciones, productos = generador.preparar(catalogo)
+    if pagina == "productos":
+        elegida = next(p for p in paginas if p.tipo == "productos")
+    else:
+        elegida = paginas[max(1, min(pagina, len(paginas))) - 1]
+    if diseno.whatsapp:
+        generador.poner_links(diseno, [elegida], catalogo.generado)
+    contexto = generador.contexto(catalogo, diseno, paginas, secciones, productos) | {"paginas": [elegida]}
+    return {
+        "html": _para_el_navegador(render_to_string("catalogos/catalogo.html", contexto)),
+        "pagina": elegida.numero, "es": elegida.tipo,
+        "paginas": len(paginas), "productos": len(productos),
+    }
+
+
 def _apertura(paginas, sistema_id, imagenes):
     for p in paginas:
         if p.tipo == "apertura" and p.seccion.sistema.pk == sistema_id:

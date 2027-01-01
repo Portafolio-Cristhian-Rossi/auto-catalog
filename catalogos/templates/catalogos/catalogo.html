@@ -547,8 +547,8 @@ a { color: inherit; text-decoration: none; }
     <div class="marcas-banda">{% for nombre, logo_marca in marcas %}<img src="{{ logo_marca }}" alt="{{ nombre }}">{% endfor %}</div>
     {% endif %}
     <div class="datos-banda">
-      <span><b>{{ total_productos }}</b> productos{% if con_indice %} · <b>{{ secciones|length }}</b> secciones{% endif %}</span>
-      <span>Precios en US$ con IVA incluido · actualizado al <b>{{ fecha|date:"d/m/Y" }}</b></span>
+      <span><b>{{ total_productos }}</b> productos{% if secciones %} · <b>{{ secciones|length }}</b> secciones{% endif %}</span>
+      <span>{% if con_precios %}Precios en US$ con IVA incluido · {% endif %}actualizado al <b>{{ fecha|date:"d/m/Y" }}</b></span>
     </div>
   </div>
   {% endif %}
@@ -570,8 +570,8 @@ a { color: inherit; text-decoration: none; }
   </div>
   {% endif %}
   <div class="datos">
-    <span><b>{{ total_productos }}</b> productos{% if con_indice %} · <b>{{ secciones|length }}</b> secciones{% endif %}</span>
-    <span>Precios en US$ con IVA incluido · actualizado al <b>{{ fecha|date:"d/m/Y" }}</b></span>
+    <span><b>{{ total_productos }}</b> productos{% if secciones %} · <b>{{ secciones|length }}</b> secciones{% endif %}</span>
+    <span>{% if con_precios %}Precios en US$ con IVA incluido · {% endif %}actualizado al <b>{{ fecha|date:"d/m/Y" }}</b></span>
   </div>
 </section>
 
@@ -596,7 +596,7 @@ a { color: inherit; text-decoration: none; }
     {% endfor %}
   </ol>
   <p class="ayuda">Tocá una parte de la bici o una sección para ir directo a ella. En cada página, "Índice" vuelve acá.</p>
-  <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span>{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
+  <div class="pie"><span>{% if con_precios %}LOS PRECIOS INCLUYEN IVA{% endif %}</span>{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% elif pagina.tipo == "indice" %}
@@ -619,7 +619,7 @@ a { color: inherit; text-decoration: none; }
     {% endfor %}
   </ol>
   <p class="ayuda">Tocá una sección para ir directo a ella. En cada página, "Índice" vuelve acá.</p>
-  <div class="pie"><span>LOS PRECIOS INCLUYEN IVA</span>{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
+  <div class="pie"><span>{% if con_precios %}LOS PRECIOS INCLUYEN IVA{% endif %}</span>{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% elif pagina.tipo == "apertura" and pagina.seccion.imagen %}
@@ -634,7 +634,7 @@ a { color: inherit; text-decoration: none; }
     </div>
   </div>
   {% endif %}
-  <div class="pie-flotante"><a href="#indice">← Índice</a><span class="numero">{{ pagina.numero }}</span></div>
+  <div class="pie-flotante">{% if con_indice %}<a href="#indice">← Índice</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% elif pagina.tipo == "apertura" %}
@@ -649,11 +649,11 @@ a { color: inherit; text-decoration: none; }
   <div class="imagen-seccion">
     {% for foto in pagina.seccion.fotos_portada %}<div><img src="{{ foto }}" alt=""></div>{% endfor %}
   </div>
-  <div class="pie"><a href="#indice">← Índice</a>{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
+  <div class="pie">{% if con_indice %}<a href="#indice">← Índice</a>{% else %}<span></span>{% endif %}{% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}<span class="numero">{{ pagina.numero }}</span></div>
 </section>
 
 {% else %}
-<section class="pagina">
+<section class="pagina"{% if pagina.empieza_seccion %} id="seccion-{{ pagina.seccion.numero }}"{% endif %}>
   <div class="encabezado">
     {% include "catalogos/_logo.html" %}
     <div class="donde">
@@ -683,7 +683,7 @@ a { color: inherit; text-decoration: none; }
           <tr{% if not v.en_stock %} class="version-sin-stock"{% endif %}>
             <td class="version">{{ v.version|default:v.nombre }}{% if not v.en_stock %}<span class="rotulo-sin-stock">{{ estilo.sin_stock.texto }}</span>{% endif %}</td>
             <td class="codigo-version"><b>{{ v.codigo }}</b></td>
-            <td class="precio-version">{% if v.precio is not None %}<span>US$ {{ v.precio|floatformat:2 }}</span>{% else %}<span>Consultar</span>{% endif %}</td>
+            <td class="precio-version">{% if not con_precios %}{% elif v.precio is not None %}<span>US$ {{ v.precio|floatformat:2 }}</span>{% else %}<span>Consultar</span>{% endif %}</td>
             {% if v.link_pedido %}<td class="pedir-version">{% if v.link_pedido %}<a class="pedir{% if not v.en_stock %} consultar{% endif %}" href="{{ v.link_pedido }}">{% if v.en_stock %}Pedir{% else %}Consultar{% endif %}</a>{% endif %}</td>{% endif %}
           </tr>
           {% endfor %}
@@ -691,7 +691,7 @@ a { color: inherit; text-decoration: none; }
       {% else %}
       <div class="abajo">
         <span class="codigo">Código <b>{{ p.codigo }}</b></span>
-        {% if p.precio is not None %}<span class="precio">US$ {{ p.precio|floatformat:2 }}</span>{% else %}<span class="precio consultar">Consultar</span>{% endif %}
+        {% if not con_precios %}{% elif p.precio is not None %}<span class="precio">US$ {{ p.precio|floatformat:2 }}</span>{% else %}<span class="precio consultar">Consultar</span>{% endif %}
         {% if p.link_pedido %}<a class="pedir{% if not p.en_stock %} consultar{% endif %}" href="{{ p.link_pedido }}">{% if p.en_stock %}Pedir{% else %}Consultar{% endif %}</a>{% endif %}
       </div>
       {% endif %}
@@ -701,7 +701,7 @@ a { color: inherit; text-decoration: none; }
   </div>
   <div class="pie">
     {% if con_indice %}<a href="#indice">← Índice</a>{% else %}<span></span>{% endif %}
-    <span>LOS PRECIOS INCLUYEN IVA</span>
+    <span>{% if con_precios %}LOS PRECIOS INCLUYEN IVA{% endif %}</span>
     {% if link_whatsapp %}<a class="escribinos" href="{{ link_whatsapp }}">Escribinos por WhatsApp</a>{% endif %}
     <span class="numero">{{ pagina.numero }}</span>
   </div>

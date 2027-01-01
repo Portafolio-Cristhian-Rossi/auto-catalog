@@ -8,7 +8,9 @@ Chromium de Playwright.
 
 import logging
 import tempfile
+import threading
 from dataclasses import dataclass, field
+from datetime import timedelta
 from itertools import groupby
 from pathlib import Path
 
@@ -24,7 +26,7 @@ from PIL import Image, ImageChops, ImageOps
 from inventario.models import Producto, TamanoFicha
 from respaldos import respaldo
 
-from . import bosquejo, estilo, whatsapp
+from . import bosquejo, disenos, estilo, whatsapp
 from .models import CatalogoGenerado, DisenoCatalogo, ItemCatalogo
 
 logger = logging.getLogger(__name__)
@@ -43,6 +45,8 @@ CARPETA_FOTOS_PDF = "cache_pdf"
 VERSION_FOTOS_PDF = 2
 # Imágenes de página completa (portada, aperturas): A4 a unos 200 ppp.
 LADO_IMAGEN_PAGINA = 2400
+# PyMuPDF no admite dos hilos a la vez, y la lista pide varias tapas juntas.
+CERROJO_PDF = threading.Lock()
 
 
 class ErrorDeGeneracion(Exception):
@@ -121,12 +125,18 @@ class Pagina:
     seccion: Seccion | None = None
     fichas: list = field(default_factory=list)
 
+    @property
+    def empieza_seccion(self):
+        return self.seccion is not None and self.seccion.pagina == self.numero
+
 
 def productos_para(catalogo):
     return list(consulta_de_productos(catalogo))
 
 
-def consulta_de_productos(catalogo):
+def consulta_de_productos(catalogo, con_sacados=False):
+    """con_sacados: también los que se sacaron a mano, para poder volver a ponerlos."""
+    opciones = catalogo.con_opciones
     productos = (
         Producto.objects.activos()
         .select_related("tipo_pieza__sistema", "marca")
@@ -135,9 +145,15 @@ def consulta_de_productos(catalogo):
         .order_by("tipo_pieza__sistema__orden", "tipo_pieza__orden", "nombre")
     )
     if catalogo.tipo == CatalogoGenerado.Tipo.NOVEDADES:
-        productos = productos.nuevos()
+        productos = productos.filter(fecha_alta__gte=timezone.localdate() - timedelta(days=opciones["dias"]))
+    elif catalogo.tipo == CatalogoGenerado.Tipo.SELECCION:
+        productos = productos.filter(tipo_pieza__sistema__in=opciones["partes"])
+        if opciones["marca"]:
+            productos = productos.filter(marca=opciones["marca"])
     if not catalogo.incluir_sin_stock:
         productos = productos.filter(en_stock=True)
+    if opciones["sacados"] and not con_sacados:
+        productos = productos.exclude(pk__in=opciones["sacados"])
     return productos
 
 
@@ -320,23 +336,26 @@ def acomodar_en_filas(fichas):
 def armar_paginas(catalogo, productos, aperturas=None):
     """Reparte los productos en páginas. aperturas: {id de sistema: URI de su imagen}."""
     aperturas = aperturas or {}
+    opciones = catalogo.con_opciones
     fichas = armar_fichas(productos)
-    completo = catalogo.tipo == CatalogoGenerado.Tipo.COMPLETO
 
-    paginas = [Pagina("portada", 1)]
+    paginas = []
+    if opciones["portada"]:
+        paginas.append(Pagina("portada", 1))
+    if opciones["indice"]:
+        paginas.append(Pagina("indice", len(paginas) + 1))
+    if catalogo.tipo == CatalogoGenerado.Tipo.NOVEDADES and not opciones["indice"] and not opciones["aperturas"]:
+        return paginas + paginas_de_fichas(fichas, len(paginas) + 1, None), []
+
     secciones = []
-    if completo:
-        paginas.append(Pagina("indice", 2))
-        por_sistema = groupby(fichas, key=lambda f: f.producto.tipo_pieza.sistema)
-        for numero, (sistema, grupo) in enumerate(por_sistema, 1):
-            seccion = Seccion(numero, sistema, fichas=list(grupo), imagen=aperturas.get(sistema.pk, ""))
-            seccion.pagina = len(paginas) + 1
-            secciones.append(seccion)
+    por_sistema = groupby(fichas, key=lambda f: f.producto.tipo_pieza.sistema)
+    for numero, (sistema, grupo) in enumerate(por_sistema, 1):
+        seccion = Seccion(numero, sistema, fichas=list(grupo), imagen=aperturas.get(sistema.pk, ""))
+        seccion.pagina = len(paginas) + 1
+        secciones.append(seccion)
+        if opciones["aperturas"]:
             paginas.append(Pagina("apertura", seccion.pagina, seccion))
-            paginas += paginas_de_fichas(seccion.fichas, len(paginas) + 1, seccion)
-    else:
-        # Las novedades son pocas: sin índice ni aperturas, todo seguido.
-        paginas += paginas_de_fichas(fichas, 2, None)
+        paginas += paginas_de_fichas(seccion.fichas, len(paginas) + 1, seccion)
     return paginas, secciones
 
 
@@ -365,7 +384,7 @@ def links_a_paginas(ruta):
     """
     ruta = Path(ruta)
     cambiados = 0
-    with pymupdf.open(ruta) as doc:
+    with CERROJO_PDF, pymupdf.open(ruta) as doc:
         for pagina in doc:
             for link in pagina.get_links():
                 if link["kind"] != pymupdf.LINK_NAMED or link.get("page", -1) < 0:
@@ -430,6 +449,8 @@ def poner_links(diseno, paginas, generado):
 def contexto(catalogo, diseno, paginas, secciones, productos):
     """Lo que necesita catalogo.html, para el PDF y para la vista previa."""
     ahora = timezone.localtime(catalogo.generado)
+    opciones = catalogo.con_opciones
+    con_indice = bool(secciones) and opciones["indice"]
     return {
         "catalogo": catalogo,
         "titulo": str(catalogo),
@@ -437,7 +458,8 @@ def contexto(catalogo, diseno, paginas, secciones, productos):
         "secciones": secciones,
         "total_productos": len(productos),
         "fecha": ahora,
-        "con_indice": bool(secciones),
+        "con_indice": con_indice,
+        "con_precios": opciones["precios"] != "sin",
         "fotos_portada": portada(secciones, paginas),
         "marcas": marcas_con_logo(paginas),
         "logo": logo_principal(diseno),
@@ -446,27 +468,34 @@ def contexto(catalogo, diseno, paginas, secciones, productos):
         "imagen_portada": imagen_de_pagina(catalogo.portada),
         "estilo": estilo.para_plantilla(diseno),
         "textos_sobre_imagenes": diseno.textos_sobre_imagenes,
-        "bosquejo": bosquejo.para_pdf(diseno, secciones, foto_de_pagina) if secciones else None,
+        "bosquejo": bosquejo.para_pdf(diseno, secciones, foto_de_pagina) if con_indice else None,
     }
+
+
+def preparar(catalogo):
+    """(diseño, páginas, secciones, productos) de un catálogo nuevo. Sin diseño elegido, el de ahora."""
+    productos = productos_para(catalogo)
+    if not productos:
+        raise ErrorDeGeneracion("No hay productos para este catálogo.")
+    for p in productos:  # solo en memoria: en el inventario el precio no cambia
+        p.precio = catalogo.precio_publicado(p.precio)
+    if catalogo.diseno is None:
+        catalogo.diseno = disenos.foto(DisenoCatalogo.obtener())
+    diseno, aperturas = disenos.aplicar(catalogo.diseno)
+    imagenes = {sistema: imagen_de_pagina(i) for sistema, i in aperturas.items()}
+    paginas, secciones = armar_paginas(catalogo, productos, imagenes)
+    return diseno, paginas, secciones, productos
 
 
 def generar(catalogo):
     """Genera el PDF de un catálogo nuevo (todavía sin guardar) y lo registra."""
-    productos = productos_para(catalogo)
-    if not productos:
-        raise ErrorDeGeneracion("No hay productos para este catálogo.")
+    diseno, paginas, secciones, productos = preparar(catalogo)
     try:
         respaldo.hacer_backup("antes-de-generar")
     except respaldo.ErrorDeRespaldo:
         # Generar no pisa datos: si el disco de backups no está, igual se genera.
         logger.warning("Se generó el catálogo sin backup previo", exc_info=True)
 
-    diseno = DisenoCatalogo.obtener()
-    aperturas = {
-        a.sistema_id: imagen_de_pagina(a.imagen)
-        for a in diseno.aperturas.select_related("imagen")
-    }
-    paginas, secciones = armar_paginas(catalogo, productos, aperturas)
     ahora = timezone.localtime(catalogo.generado)
     if diseno.whatsapp:
         poner_links(diseno, paginas, catalogo.generado)
@@ -478,7 +507,7 @@ def generar(catalogo):
         pdf = Path(tmp) / "catalogo.pdf"
         imprimir_pdf(html, pdf)
         links_a_paginas(pdf)
-        with pymupdf.open(pdf) as doc:
+        with CERROJO_PDF, pymupdf.open(pdf) as doc:
             impresas = doc.page_count
         if impresas != len(paginas):
             # Una ficha desbordó y el navegador agregó páginas: el índice quedaría mal.
@@ -515,3 +544,15 @@ def portada(secciones, paginas):
     else:
         fotos = [f.foto for p in paginas for f in p.fichas if f.foto]
     return fotos[:6]
+
+
+def imagen_de_pdf(catalogo, numero, ancho):
+    """Una página del PDF como JPEG, o None si no está."""
+    if not catalogo.archivo or not Path(catalogo.archivo.path).exists():
+        return None
+    with CERROJO_PDF, pymupdf.open(catalogo.archivo.path) as doc:
+        if not 1 <= numero <= doc.page_count:
+            return None
+        pagina = doc[numero - 1]
+        zoom = ancho / pagina.rect.width
+        return pagina.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom)).tobytes("jpeg", jpg_quality=85)

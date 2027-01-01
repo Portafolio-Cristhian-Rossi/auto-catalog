@@ -7,7 +7,6 @@ from inventario.models import Producto, TipoPieza
 
 # A dónde se vuelve desde la lista y desde la ficha de cada cosa del admin.
 VOLVER = {
-    "catalogogenerado": ("panel:catalogos", "panel:catalogos"),
     "marca": ("panel:estructura_marcas", "panel:estructura_marcas"),
     "sistema": ("panel:estructura_partes", "panel:estructura_partes"),
     "tipopieza": ("panel:estructura_partes", "panel:estructura_partes"),
@@ -18,7 +17,6 @@ VOLVER = {
 # Qué botón del menú se marca según la dirección (gana el primero que coincide).
 SECCIONES = [
     ("/productos/", "productos"),
-    ("/admin/catalogos/catalogogenerado/", "catalogos"),
     ("/catalogos/", "catalogos"),
     ("/diseno/", "diseno"),
     ("/admin/catalogos/imagen/", "diseno"),
