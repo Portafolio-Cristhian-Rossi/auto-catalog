@@ -1,26 +1,26 @@
 {% extends "panel/marco.html" %}
 {% block contenido %}
 <header class="cabecera"><h1>Backups</h1>
-  <form method="post" action="{% url 'panel:hacer_backup' %}" data-ocupado="Haciendo el backup…">{% csrf_token %}<button class="boton principal">Hacer backup ahora</button></form>
+  <form method="post" action="{% url 'panel:hacer_backup' %}" data-ocupado="Haciendo el backup…">{% csrf_token %}<button class="boton principal"><svg class="ic" aria-hidden="true"><use href="#ic-backup"/></svg>Hacer backup ahora</button></form>
 </header>
 {% include "panel/_estado_backup.html" %}
 <form method="post" action="{% url 'panel:carpeta_backups' %}" class="carpeta">{% csrf_token %}
   <label for="carpeta">Se guardan en</label>
   <input id="carpeta" name="carpeta" value="{{ configuracion.carpeta }}" placeholder="{{ backup_carpeta }}">
-  <button type="button" class="boton" data-elegir-carpeta="{% url 'panel:elegir_carpeta' %}">Elegir carpeta</button>
-  <button class="boton">Guardar</button>
+  <button type="button" class="boton" data-elegir-carpeta="{% url 'panel:elegir_carpeta' %}"><svg class="ic" aria-hidden="true"><use href="#ic-carpeta"/></svg>Elegir carpeta</button>
+  <button class="boton"><svg class="ic" aria-hidden="true"><use href="#ic-listo"/></svg>Guardar</button>
 </form>
 <h2>Backups guardados</h2>
 {% for b in backups %}
 <article class="renglon">
   <div><b>{{ b.fecha|date:"l d/m/Y, H:i"|capfirst }}</b><p class="suave">{{ b.motivo_legible|capfirst }}, {{ b.tamano_mb|floatformat:1 }} MB</p></div>
-  <a href="{% url 'panel:descargar_backup' b.ruta.name %}">Guardar una copia</a>
-  <form method="post" action="{% url 'panel:restaurar' b.ruta.name %}" data-ocupado="Revisando el backup…" data-confirmar="Se va a reemplazar todo el inventario por el de esa fecha. Antes se guarda un backup de cómo está ahora.">{% csrf_token %}<button class="boton">Volver a este</button></form>
+  <a class="con-icono" href="{% url 'panel:descargar_backup' b.ruta.name %}"><svg class="ic" aria-hidden="true"><use href="#ic-bajar"/></svg>Guardar una copia</a>
+  <form method="post" action="{% url 'panel:restaurar' b.ruta.name %}" data-ocupado="Revisando el backup…" data-confirmar="Se va a reemplazar todo el inventario por el de esa fecha. Antes se guarda un backup de cómo está ahora.">{% csrf_token %}<button class="boton"><svg class="ic" aria-hidden="true"><use href="#ic-deshacer"/></svg>Volver a este</button></form>
 </article>
 {% empty %}<p class="vacio">Todavía no hay backups en esta carpeta.</p>{% endfor %}
 <p class="suave">Se hace uno por día, y además antes de generar un catálogo, de importar productos y de actualizar. Se conservan los de los últimos 2 días, uno por día de la última semana y uno por semana del último mes.</p>
 <h2>Cargar un backup de otro lado</h2>
 <form method="post" action="{% url 'panel:cargar_datos' %}" enctype="multipart/form-data" class="carpeta" data-ocupado="Revisando el archivo…" data-confirmar="Se va a reemplazar todo el inventario por el del archivo. Antes se guarda un backup de cómo está ahora.">{% csrf_token %}
-  <input type="file" name="archivo" accept=".zip" required aria-label="Archivo .zip"><button class="boton">Cargar</button>
+  <input type="file" name="archivo" accept=".zip" required aria-label="Archivo .zip"><button class="boton"><svg class="ic" aria-hidden="true"><use href="#ic-subir"/></svg>Cargar</button>
 </form>
 {% endblock %}

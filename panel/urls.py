@@ -1,12 +1,12 @@
 from django.urls import path
 
-from . import estructura, views
+from . import estructura, productos, views
 
 app_name = "panel"
 urlpatterns = [
     path("", views.inicio, name="inicio"),
-    path("productos/", views.productos, name="productos"),
-    path("productos/<int:pk>/stock/", views.stock, name="stock"),
+    path("productos/", productos.pantalla, name="productos"),
+    path("productos/<slug:cual>/guardar/", productos.accion, name="productos_accion"),
     path("catalogos/", views.catalogos, name="catalogos"),
     path("backups/", views.backups, name="backups"),
     path("backups/hacer/", views.hacer_backup, name="hacer_backup"),

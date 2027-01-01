@@ -1,7 +1,6 @@
 "use strict";
 
-// Estructura. La pantalla se dibuja entera a partir de "estado"; cada cambio se manda al
-// programa, que responde cómo quedó, y se vuelve a dibujar.
+// Estructura. Cómo se guarda y se vuelve a dibujar está en pantalla.js.
 document.addEventListener("DOMContentLoaded", () => {
   const raiz = document.getElementById("estructura");
   const galeria = document.getElementById("galeria");
@@ -10,92 +9,21 @@ document.addEventListener("DOMContentLoaded", () => {
   let elegida = pantalla === "partes" ? Number(new URLSearchParams(location.search).get("parte")) : null;
   let abierto = false;  // el desplegable de "Agregar recuadro"
 
-  const ICONOS = {
-    mas: '<path d="M12 5v14M5 12h14"/>',
-    imagen: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/>',
-    subir: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
-    arriba: '<path d="M6 15l6-6 6 6"/>',
-    abajo: '<path d="M6 9l6 6 6-6"/>',
-    volver: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
-    borrar: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
-    sacar: '<path d="M3 3l18 18M10 5.2A10 10 0 0 1 12 5c5 0 8.5 4.5 9.5 7a13 13 0 0 1-2.8 3.9M6.5 6.7A13.5 13.5 0 0 0 2.5 12c1 2.5 4.5 7 9.5 7a10 10 0 0 0 5-1.4M10 10a3 3 0 0 0 4 4"/>',
-    poner: '<path d="M2.5 12c1-2.5 4.5-7 9.5-7s8.5 4.5 9.5 7c-1 2.5-4.5 7-9.5 7s-8.5-4.5-9.5-7z"/><circle cx="12" cy="12" r="3"/>',
-    listo: '<path d="M5 12l5 5 9-10"/>',
-  };
-  const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[n]}</svg>`;
-  const e = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const parte = (id) => estado.partes.find((p) => p.id === id);
   const productos = (n) => `${n} producto${n === 1 ? "" : "s"}`;
   const total = (p) => p.tipos.reduce((suma, t) => suma + t.cantidad, 0);
   const lim = (v) => Math.max(0, Math.min(100, v));
 
-  // --- Guardar ---
-  let cola = Promise.resolve();
-  function guardar(accion, datos = {}, despues) {
-    const cuerpo = new FormData();
-    for (const [k, v] of Object.entries(datos)) if (v !== null && v !== undefined) cuerpo.append(k, v);
-    const token = document.querySelector("input[name=csrfmiddlewaretoken]").value;
-    // De a uno: dos cambios seguidos no se pueden pisar.
-    cola = cola.then(async () => {
-      let respuesta, r;
-      try {
-        respuesta = await fetch(raiz.dataset.accion.replace("ACCION", accion), {
-          method: "POST", headers: { "X-CSRFToken": token }, body: cuerpo,
-        });
-        r = await respuesta.json();
-      } catch {
-        pintar();
-        avisar("No se pudo guardar el cambio. Probá de nuevo.");
-        return;
-      }
-      const antes = estado;
-      estado = r.estado;
-      if (respuesta.ok && despues) despues(antes);
-      pintar();
-      if (r.error || r.aviso) {
-        avisar(r.error || r.aviso, r.deshacer && { texto: "Deshacer", hacer: () => guardar("deshacer") });
-      } else if (respuesta.ok) {
-        // Lo último ya no es lo que ofrecía deshacer el aviso.
-        document.querySelector(".aviso-flotante:has(button)")?.remove();
-      }
-    });
-    return cola;
-  }
+  const { guardar, pintar, enfocar } = crearPantalla({
+    direccion: raiz.dataset.accion,
+    recibir(nuevo) { const antes = estado; estado = nuevo; return antes; },
+    dibujar() {
+      raiz.innerHTML = { bici, partes, marcas }[pantalla]();
+      if (galeria.open) galeria.innerHTML = dibujos();
+    },
+  });
 
   // --- Dibujar ---
-  // Con el botón del mouse apretado no se redibuja: se perdería el clic o el arrastre.
-  let apretado = false;
-  let pendiente = false;
-  let enfocar = "";  // qué campo queda listo para escribir después de dibujar
-  addEventListener("pointerdown", () => { apretado = true; }, true);
-  for (const fin of ["pointerup", "pointercancel"]) {
-    addEventListener(fin, () => setTimeout(() => {
-      apretado = false;
-      if (pendiente) pintar();
-    }), true);
-  }
-
-  function pintar() {
-    pendiente = apretado;
-    if (apretado) return;
-    // Lo que se estaba escribiendo sigue como estaba.
-    const activo = document.activeElement;
-    const clave = activo?.dataset?.clave;
-    const escrito = clave && activo.matches("input:not([type=checkbox], [type=file])") && activo.value !== activo.defaultValue
-      ? activo.value : null;
-    raiz.innerHTML = { bici, partes, marcas }[pantalla]();
-    if (galeria.open) galeria.innerHTML = dibujos();
-    if (enfocar) {
-      raiz.querySelector(enfocar)?.focus();
-      enfocar = "";
-      return;
-    }
-    const de = clave && document.querySelector(`[data-clave="${clave}"]`);
-    if (!de) return;
-    if (escrito !== null) de.value = escrito;
-    de.focus({ preventScroll: true });
-  }
-
   const nombre = (clase, o, estilo = "nombre-editable") =>
     `<input class="${estilo}" value="${e(o.nombre)}" maxlength="${clase === "marca" ? 60 : 80}" aria-label="Nombre de ${e(o.nombre)}" data-clase="${clase}" data-id="${o.id}" data-clave="${clase}-${o.id}">`;
   const borrar = (clase, o, motivo) =>
@@ -129,7 +57,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function lista() {
-    return `<h2>Partes</h2><p class="suave">En este orden salen en el catálogo. Elegí una para editarla.</p>
+    return `<h2>${ic("parte")}Partes</h2><p class="suave">En este orden salen en el catálogo. Elegí una para editarla.</p>
       <ul class="lista-partes">${estado.partes.map((p, i, todas) => `<li><button class="ir" data-elegir="${p.id}">${i + 1}. ${e(p.nombre)}</button>${p.recuadro ? "" : '<span class="ojo">fuera de la bici</span>'}${flechas("parte", p, i, todas)}</li>`).join("")}</ul>`;
   }
 
@@ -137,8 +65,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const n = total(p);
     return `<button class="icono volver" data-elegir="">${ic("volver")}Todas las partes</button>
       <p><b>Nombre</b></p>${nombre("parte", p, "campo")}
-      <section><h2>Tipos de pieza</h2>${p.tipos.map((t) => `<div class="fila-tipo">${nombre("tipo", t)}<span class="suave" title="productos">${t.cantidad}</span>${borrar("tipo", t, conProductos(t.cantidad))}</div>`).join("")}${agregar("tipo", "Tipo nuevo")}</section>
-      <section><h2>En la bici</h2>${p.recuadro
+      <section><h2>${ic("tipo")}Tipos de pieza</h2>${p.tipos.map((t) => `<div class="fila-tipo">${nombre("tipo", t)}<span class="suave" title="productos">${t.cantidad}</span>${borrar("tipo", t, conProductos(t.cantidad))}</div>`).join("")}${agregar("tipo", "Tipo nuevo")}</section>
+      <section><h2>${ic("recuadro")}En la bici</h2>${p.recuadro
         ? `<label class="tilde"><input type="checkbox" data-linea-de="${p.id}" data-clave="linea-${p.id}"${p.recuadro.px !== null ? " checked" : ""}> Línea hasta una parte de la imagen</label><button class="boton" data-sacar="${p.id}">${ic("sacar")}Sacar de la imagen</button>`
         : `<p class="suave">No tiene recuadro. Igual sale en el catálogo y en la lista del índice.</p><button class="boton" data-poner="${p.id}">${ic("poner")}Mostrar en la imagen</button>`}</section>
       <section><button class="icono borra" data-borrar="parte" data-id="${p.id}"${n ? " disabled" : ""}>${ic("borrar")}Borrar esta parte</button>${n ? `<p class="suave">No se puede borrar: tiene ${productos(n)}.</p>` : ""}</section>`;
@@ -147,26 +75,26 @@ document.addEventListener("DOMContentLoaded", () => {
   function partes() {
     const p = parte(elegida) || estado.partes[0];
     elegida = p ? p.id : null;
-    return `<div class="dos-columnas"><div><h2>Partes de la bici</h2><p class="suave">Son las secciones del catálogo, en este orden.</p>
+    return `<div class="dos-columnas"><div><h2>${ic("parte")}Partes de la bici</h2><p class="suave">Son las secciones del catálogo, en este orden.</p>
       <ul class="lista-partes">${estado.partes.map((x, i, todas) => `<li${x === p ? ' class="elegida"' : ""}><button class="ir" data-elegir="${x.id}"${x === p ? ' aria-current="true"' : ""}>${i + 1}. ${e(x.nombre)} <span class="suave">${x.tipos.length} tipo${x.tipos.length === 1 ? "" : "s"}</span></button>${flechas("parte", x, i, todas)}</li>`).join("")}</ul>${agregar("parte", "Parte nueva")}</div>
       <div>${p ? `<p class="suave">Parte elegida</p><div class="fila-tipo titulo">${nombre("parte", p)}${borrar("parte", p, conProductos(total(p)))}</div>
-      <h2>Tipos de pieza</h2><p class="suave">Cada producto pertenece a uno de estos tipos.</p>
-      ${p.tipos.map((t, i, todos) => `<div class="fila-tipo">${nombre("tipo", t)}<span class="suave">${productos(t.cantidad)}</span><a href="${e(t.medidas)}">Medidas</a><select data-pasar="${t.id}" aria-label="Pasar ${e(t.nombre)} a otra parte"><option value="">Pasar a…</option>${estado.partes.filter((x) => x !== p).map((x) => `<option value="${x.id}">${e(x.nombre)}</option>`).join("")}</select>${flechas("tipo", t, i, todos)}${borrar("tipo", t, conProductos(t.cantidad))}</div>`).join("") || '<p class="suave">Todavía no tiene tipos.</p>'}${agregar("tipo", `Tipo nuevo de ${p.nombre}`)}` : ""}</div></div>`;
+      <h2>${ic("tipo")}Tipos de pieza</h2><p class="suave">Cada producto pertenece a uno de estos tipos.</p>
+      ${p.tipos.map((t, i, todos) => `<div class="fila-tipo">${nombre("tipo", t)}<span class="suave">${productos(t.cantidad)}</span><a class="con-icono" href="${e(t.medidas)}">${ic("medidas")}Medidas</a><select data-pasar="${t.id}" aria-label="Pasar ${e(t.nombre)} a otra parte"><option value="">Pasar a…</option>${estado.partes.filter((x) => x !== p).map((x) => `<option value="${x.id}">${e(x.nombre)}</option>`).join("")}</select>${flechas("tipo", t, i, todos)}${borrar("tipo", t, conProductos(t.cantidad))}</div>`).join("") || '<p class="suave">Todavía no tiene tipos.</p>'}${agregar("tipo", `Tipo nuevo de ${p.nombre}`)}` : ""}</div></div>`;
   }
 
   function marcas() {
     return `<div class="marcas"><p class="suave">El logo sale en cada producto y en la portada del catálogo.</p>
       ${estado.marcas.map((m) => `<div class="fila-tipo"><span class="logo">${m.logo ? `<img src="${e(m.logo)}" alt="">` : "Sin logo"}</span>${nombre("marca", m)}<span class="suave">${productos(m.cantidad)}</span>
-        ${m.logo ? `<button class="icono" data-quitar-logo="${m.id}">Quitar logo</button>` : ""}<label class="boton">${ic("subir")}${m.logo ? "Cambiar logo" : "Subir logo"}<input type="file" data-logo="${m.id}" accept=".png,.jpg,.jpeg,.webp"></label>${borrar("marca", m, conProductos(m.cantidad))}</div>`).join("")}${agregar("marca", "Marca nueva")}</div>`;
+        ${m.logo ? `<button class="icono" data-quitar-logo="${m.id}">${ic("cerrar")}Quitar logo</button>` : ""}<label class="boton">${ic("subir")}${m.logo ? "Cambiar logo" : "Subir logo"}<input type="file" data-logo="${m.id}" accept=".png,.jpg,.jpeg,.webp"></label>${borrar("marca", m, conProductos(m.cantidad))}</div>`).join("")}${agregar("marca", "Marca nueva")}</div>`;
   }
 
   function dibujos() {
-    return `<div class="cabecera"><h2>Dibujos de la bici</h2><button class="boton" data-cerrar>Listo</button></div><p class="suave">Cada dibujo recuerda dónde pusiste los recuadros.</p>
+    return `<div class="cabecera"><h2>${ic("imagen")}Dibujos de la bici</h2><button class="boton" data-cerrar>${ic("listo")}Listo</button></div><p class="suave">Cada dibujo recuerda dónde pusiste los recuadros.</p>
       <div class="dibujos">${estado.dibujos.map((d) => {
         const usa = d.id === estado.en_uso;
         return `<div class="un-dibujo${usa ? " elegido" : ""}"><button class="ver" data-usar="${d.id}" aria-label="Usar ${e(d.nombre)}"><img src="${e(d.url)}" alt=""></button><div class="fila-tipo">${nombre("dibujo", d)}${borrar("dibujo", d, usa ? "Está en uso: elegí otro antes de borrarlo" : "")}</div>${usa ? `<span class="en-uso">${ic("listo")}En uso</span>` : `<button class="boton" data-usar="${d.id}">Usar este</button>`}</div>`;
       }).join("")}<label class="dibujo-nuevo">${ic("mas")}Agregar un dibujo o una foto<span class="suave">PNG, JPG, WEBP o SVG</span><input type="file" data-dibujo accept=".png,.jpg,.jpeg,.webp,.svg"></label></div>
-      ${estado.para_reponer ? `<button class="boton" data-reponer>${ic("volver")}Reponer los incluidos (${estado.para_reponer})</button>` : ""}`;
+      ${estado.para_reponer ? `<button class="boton" data-reponer>${ic("deshacer")}Reponer los incluidos (${estado.para_reponer})</button>` : ""}`;
   }
 
   // --- Clics ---
@@ -192,7 +120,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const d = b.dataset;
     if ("desplegar" in d) {
       abierto = !abierto;
-      enfocar = ".opciones input";
+      enfocar(".opciones input");
       pintar();
     } else if ("elegir" in d) {
       elegida = Number(d.elegir) || null;

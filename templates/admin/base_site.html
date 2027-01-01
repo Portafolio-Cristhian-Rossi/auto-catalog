@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="{% static 'panel/panel.css' %}">
 <script src="{% static 'panel/panel.js' %}"></script>
 {% endblock %}
-{% block header %}{% include "panel/_menu.html" %}{% endblock %}
+{% block header %}{% include "panel/_iconos.html" %}{% include "panel/_menu.html" %}{% endblock %}
 {% block nav-breadcrumbs %}{% endblock %}
+{% block pretitle %}{% if not is_popup and volver %}<a class="boton volver" href="{{ volver }}"><svg class="ic" aria-hidden="true"><use href="#ic-volver"/></svg>Volver</a>{% endif %}{% endblock %}
 {% block messages %}{% if not is_popup %}{% include "panel/_avisos.html" %}{% endif %}{{ block.super }}{% endblock %}

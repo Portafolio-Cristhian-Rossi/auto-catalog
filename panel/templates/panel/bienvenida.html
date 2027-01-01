@@ -6,7 +6,7 @@
   <p>Si te pasaron un archivo .zip con los productos, cargalo ahora. Se hace una sola vez y puede tardar un minuto.</p>
   <form method="post" action="{% url 'panel:cargar_datos' %}" enctype="multipart/form-data" data-ocupado="Revisando el archivo…">{% csrf_token %}
     <input type="file" name="archivo" accept=".zip" required aria-label="Archivo con los productos">
-    <p><button class="boton principal">Cargar mis productos</button></p>
+    <p><button class="boton principal"><svg class="ic" aria-hidden="true"><use href="#ic-subir"/></svg>Cargar mis productos</button></p>
   </form>
   <form method="post" action="{% url 'panel:empezar_vacio' %}">{% csrf_token %}<button class="boton">Empezar sin productos</button></form>
 </div>

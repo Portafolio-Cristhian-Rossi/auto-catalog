@@ -27,7 +27,10 @@ puede hacerlo, no actualiza. Al desinstalar quedan `data\` y `backups\`.
 
 - **Inicio:** la bici con las partes y cuántos productos sin stock hay en cada una, los
   catálogos que quedaron viejos y el estado del backup.
-- **Inventario:** búsqueda por nombre o código, filtros y stock con un clic. El stock es
+- **Inventario:** todo en una pantalla, con la ficha del producto al lado de la lista. Se
+  busca por nombre, código o marca y se filtra por estado, marca y parte de la bici; el
+  precio y el stock se cambian en la misma lista, de a uno o varios a la vez. Cada cambio se
+  guarda solo, y lo que se borra o se cambia en grupo se puede deshacer. El stock es
   sí o no, no una cantidad: es un requisito de esta realidad, donde se sabe si algo está
   o no está, pero no cuántos quedan.
 - **Catálogos:** *completo* (portada, índice con links, una apertura por sección y las
@@ -49,7 +52,8 @@ puede hacerlo, no actualiza. Al desinstalar quedan `data\` y `backups\`.
 Detalles del catálogo:
 
 - **Productos con versiones:** variantes con distinto código y precio salen en una sola
-  ficha, con una fila por versión.
+  ficha, con una fila por versión. Se arman desde la ficha del producto, con “Agregar
+  versiones”.
 - **Fichas anchas:** ocupan la fila entera cuando el producto tiene 3 fotos o más, o 4
   versiones o más. Se puede forzar en cada producto.
 - **NUEVO:** el sello dura `DIAS_PRODUCTO_NUEVO` días (30) desde la fecha de alta.

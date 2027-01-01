@@ -3,13 +3,14 @@
 {% block contenido %}
 <header class="cabecera"><h1>Estructura</h1></header>
 <nav class="solapas" aria-label="Estructura">
-  <a href="{% url 'panel:estructura' %}"{% if cual == 'bici' %} aria-current="page"{% endif %}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="16" r="4"/><circle cx="18" cy="16" r="4"/><path d="M6 16l4-8h5l3 8M10 8l3 8H6M15 8l-1-3h3M8 8h3"/></svg>La bici</a>
-  <a href="{% url 'panel:estructura_partes' %}"{% if cual == 'partes' %} aria-current="page"{% endif %}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6M4 5v14h6M4 12h6M14 5h6M14 12h6M14 19h6"/></svg>Partes y tipos de pieza</a>
-  <a href="{% url 'panel:estructura_marcas' %}"{% if cual == 'marcas' %} aria-current="page"{% endif %}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V4h7l11 11-7 7z"/><circle cx="7.5" cy="8.5" r="1"/></svg>Marcas</a>
+  <a href="{% url 'panel:estructura' %}"{% if cual == 'bici' %} aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#ic-parte"/></svg>La bici</a>
+  <a href="{% url 'panel:estructura_partes' %}"{% if cual == 'partes' %} aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#ic-tipo"/></svg>Partes y tipos de pieza</a>
+  <a href="{% url 'panel:estructura_marcas' %}"{% if cual == 'marcas' %} aria-current="page"{% endif %}><svg class="ic" aria-hidden="true"><use href="#ic-marca"/></svg>Marcas</a>
 </nav>
 {% csrf_token %}
 <div id="estructura" data-pantalla="{{ cual }}" data-accion="{% url 'panel:estructura_accion' 'ACCION' %}"></div>
 <dialog class="galeria" id="galeria" aria-label="Dibujos de la bici"></dialog>
 {{ estado|json_script:"estado" }}
+<script src="{% static 'panel/pantalla.js' %}" defer></script>
 <script src="{% static 'panel/estructura.js' %}" defer></script>
 {% endblock %}

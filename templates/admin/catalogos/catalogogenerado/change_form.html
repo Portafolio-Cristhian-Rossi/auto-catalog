@@ -1,6 +1,6 @@
 {% extends "admin/change_form.html" %}
 {% block object-tools %}{% endblock %}
 {% block submit_buttons_bottom %}<div class="botones">
-  {% if add %}<button class="boton principal" name="_save" data-ocupado-boton="Armando el PDF…">Generar PDF</button>{% endif %}
-  <a class="boton" href="{% url 'panel:catalogos' %}">{% if add %}Cancelar{% else %}Volver a catálogos{% endif %}</a>
+  {% if add %}<button class="boton principal" name="_save" data-ocupado-boton="Armando el PDF…"><svg class="ic" aria-hidden="true"><use href="#ic-catalogo"/></svg>Generar PDF</button>{% endif %}
+  {% if add %}<a class="boton" href="{% url 'panel:catalogos' %}"><svg class="ic" aria-hidden="true"><use href="#ic-cerrar"/></svg>Cancelar</a>{% endif %}
 </div>{% endblock %}

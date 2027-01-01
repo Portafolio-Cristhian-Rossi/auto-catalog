@@ -1,5 +1,5 @@
 {% with nueva=actualizacion_lista %}{% if nueva %}<form class="aviso-version" method="post" action="{% url 'panel:actualizar' %}">{% csrf_token %}
   <span><b>La versión {{ nueva }} está lista.</b> Se instala sola al cerrar. Tus datos no se tocan.</span>
-  <button class="boton">Reiniciar y actualizar</button>
+  <button class="boton"><svg class="ic" aria-hidden="true"><use href="#ic-actualizar"/></svg>Reiniciar y actualizar</button>
 </form>{% endif %}{% endwith %}
 {% with a=aviso %}{% if a %}<p class="mensaje {% if a.ok %}success{% else %}error{% endif %}" role="status">{{ a.texto }}</p>{% endif %}{% endwith %}

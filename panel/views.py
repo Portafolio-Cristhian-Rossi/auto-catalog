@@ -1,17 +1,14 @@
-"""Las pantallas propias. Los formularios de carga los sigue haciendo el admin de Django."""
+"""Las pantallas propias, salvo Estructura e Inventario, que tienen su módulo."""
 
 import uuid
-from functools import reduce
-from operator import and_
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import FileResponse, Http404, HttpResponseBadRequest, JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.http import FileResponse, Http404, JsonResponse
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
 from catalogos import alertas
@@ -21,17 +18,9 @@ from inventario.models import Producto, Sistema
 from respaldos import respaldo
 from respaldos.models import ConfiguracionRespaldos
 
+from .productos import para_completar
+
 SIN_STOCK = Q(tipos__productos__estado=Producto.Estado.ACTIVO, tipos__productos__en_stock=False)
-FILTROS = {
-    "": ("Todos", lambda: Producto.objects.activos()),
-    "sin-stock": ("Sin stock", lambda: Producto.objects.sin_stock()),
-    "nuevos": ("Nuevos", lambda: Producto.objects.nuevos()),
-    "revisar": ("Para revisar", lambda: Producto.objects.filter(revisar=True)),
-    "discontinuados": (
-        "Discontinuados", lambda: Producto.objects.filter(estado=Producto.Estado.DISCONTINUADO)
-    ),
-}
-POR_PAGINA = 50
 
 
 def marca_bienvenida():
@@ -60,7 +49,7 @@ def inicio(request):
         "catalogos": [alertas.estado(c) for c in alertas.catalogos_vigentes()],
         "sin_stock": sin_stock[:4],
         "total_sin_stock": sin_stock.count(),
-        "total_revisar": Producto.objects.filter(revisar=True).count(),
+        "para_completar": para_completar(),
         **alertas.estado_backups(),
     })
 
@@ -74,58 +63,6 @@ def bienvenida(request):
 def empezar_vacio(request):
     marca_bienvenida().touch()
     return redirect("panel:inicio")
-
-
-# --- Productos ------------------------------------------------------------------------
-
-
-@require_GET
-def productos(request):
-    q = request.GET.get("q", "").strip()
-    ver = request.GET.get("ver", "")
-    ver = ver if ver in FILTROS else ""
-    parte = request.GET.get("parte", "")
-    parte = int(parte) if parte.isdecimal() and len(parte) < 10 else None
-
-    lista = FILTROS[ver][1]()
-    if parte:
-        lista = lista.filter(tipo_pieza__sistema=parte)
-    if q:
-        # Todas las palabras, en cualquier orden y en cualquiera de los campos.
-        lista = lista.filter(reduce(and_, (
-            Q(codigo__icontains=p) | Q(nombre__icontains=p) | Q(marca__nombre__icontains=p)
-            | Q(grupo__nombre__icontains=p) | Q(vinetas__icontains=p)
-            for p in q.split()
-        )))
-    lista = (
-        lista.select_related("tipo_pieza__sistema", "marca", "grupo")
-        .prefetch_related("fotos", "grupo__fotos")
-        .order_by("tipo_pieza__sistema__orden", "tipo_pieza__orden", "nombre", "pk")
-    )
-    pagina = Paginator(lista, POR_PAGINA).get_page(request.GET.get("pagina"))
-    for p in pagina:
-        fotos = list(p.fotos.all()) or (list(p.grupo.fotos.all()) if p.grupo else [])
-        p.foto = fotos[0].imagen.url if fotos else ""
-    return render(request, "panel/productos.html", {
-        "pagina": pagina,
-        "q": q,
-        "ver": ver,
-        "parte": parte,
-        "filtros": [(clave, nombre) for clave, (nombre, _) in FILTROS.items()],
-        "partes": Sistema.objects.all(),
-    })
-
-
-@require_POST
-def stock(request, pk):
-    """Recibe el valor que tiene que quedar, no "cambialo": repetir el pedido no lo invierte."""
-    valor = request.POST.get("en_stock")
-    if valor not in ("0", "1"):
-        return HttpResponseBadRequest("en_stock tiene que ser 0 o 1")
-    producto = get_object_or_404(Producto, pk=pk)
-    producto.en_stock = valor == "1"
-    producto.save(update_fields=["en_stock", "modificado"])
-    return JsonResponse({"en_stock": producto.en_stock, "sin_stock": Producto.objects.sin_stock().count()})
 
 
 # --- Catálogos ------------------------------------------------------------------------

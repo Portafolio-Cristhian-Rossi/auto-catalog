@@ -3,8 +3,8 @@
 {% block contenido %}
 <header class="cabecera">
   <h1>¿Qué necesitás?</h1>
-  <a class="boton" href="{% url 'admin:inventario_producto_add' %}">Agregar producto</a>
-  <a class="boton principal" href="{% url 'admin:catalogos_catalogogenerado_add' %}">Generar catálogo</a>
+  <a class="boton" href="{% url 'panel:productos' %}?nuevo=1"><svg class="ic" aria-hidden="true"><use href="#ic-mas"/></svg>Agregar producto</a>
+  <a class="boton principal" href="{% url 'admin:catalogos_catalogogenerado_add' %}"><svg class="ic" aria-hidden="true"><use href="#ic-catalogo"/></svg>Generar catálogo</a>
 </header>
 <div class="dos">
   <section aria-label="Partes de la bici">
@@ -19,11 +19,11 @@
       {% endif %}{% endfor %}
     </div>
     <p class="sin-punto">{% for p in partes %}{% if not p.punto %}<a class="parte" href="{% url 'panel:productos' %}?parte={{ p.pk }}">{{ p.nombre }}{% if p.sin_stock %} <em title="sin stock">{{ p.sin_stock }}</em>{% endif %}</a> {% endif %}{% endfor %}</p>
-    <p class="suave">Tocá una parte de la bici para ver sus productos. En rojo, cuántos no tienen stock. <a href="{% url 'panel:estructura' %}">Editar las partes</a></p>
+    <p class="suave">Tocá una parte de la bici para ver sus productos. En rojo, cuántos no tienen stock. <a class="con-icono" href="{% url 'panel:estructura' %}"><svg class="ic" aria-hidden="true"><use href="#ic-editar"/></svg>Editar las partes</a></p>
   </section>
   <div>
     <section class="bloque">
-      <h2>Catálogos</h2>
+      <h2><svg class="ic" aria-hidden="true"><use href="#ic-catalogo"/></svg>Catálogos</h2>
       {% for e in catalogos %}
       <p><a href="{{ e.catalogo.archivo.url }}" target="_blank">{{ e.catalogo }}</a>
       {% if e.desactualizado %}<span class="{% if e.graves %}mal{% else %}ojo{% endif %}">quedó viejo</span><br><span class="suave">{{ e.resumen }}.</span>{% else %}<span class="bien">al día</span>{% endif %}</p>
@@ -31,17 +31,17 @@
       <a class="boton" href="{% url 'panel:catalogos' %}">Ver catálogos</a>
     </section>
     <section class="bloque">
-      <h2>{% if total_sin_stock %}{{ total_sin_stock }} sin stock{% else %}Todo en stock{% endif %}</h2>
+      <h2>{% if total_sin_stock %}<svg class="ic" aria-hidden="true"><use href="#ic-sin-stock"/></svg>{{ total_sin_stock }} sin stock{% else %}<svg class="ic" aria-hidden="true"><use href="#ic-stock"/></svg>Todo en stock{% endif %}</h2>
       {% if total_sin_stock %}<p class="suave">{% for p in sin_stock %}{{ p.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if total_sin_stock > 4 %} y más{% endif %}</p>
       <a class="boton" href="{% url 'panel:productos' %}?ver=sin-stock">Ver los que faltan</a>{% endif %}
     </section>
-    {% if total_revisar %}<section class="bloque">
-      <h2>{{ total_revisar }} para revisar</h2>
-      <p class="suave">Productos con algún dato dudoso.</p>
-      <a class="boton" href="{% url 'panel:productos' %}?ver=revisar">Revisarlos</a>
+    {% if para_completar %}<section class="bloque">
+      <h2><svg class="ic" aria-hidden="true"><use href="#ic-completar"/></svg>{{ para_completar }} para completar</h2>
+      <p class="suave">Les falta la foto o el precio, o quedaron para revisar.</p>
+      <a class="boton" href="{% url 'panel:productos' %}?ver=completar">Completarlos</a>
     </section>{% endif %}
     <section class="bloque">
-      <h2>Backup</h2>
+      <h2><svg class="ic" aria-hidden="true"><use href="#ic-backup"/></svg>Backup</h2>
       {% include "panel/_estado_backup.html" %}
     </section>
   </div>

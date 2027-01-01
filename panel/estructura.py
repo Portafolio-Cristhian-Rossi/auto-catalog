@@ -1,22 +1,22 @@
 """Estructura: la bici con sus recuadros, las partes con sus tipos de pieza y las marcas.
 
-Las tres pantallas comparten plantilla y javascript. Cada cambio se guarda al momento con
-una acción (ver ACCIONES), que responde cómo quedó todo; la pantalla se dibuja con eso.
+Las tres pantallas comparten plantilla y javascript.
 """
 
 from django.contrib.admin.utils import NestedObjects
-from django.core import serializers
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, router, transaction
+from django.db import router
 from django.db.models import Count, Prefetch
-from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.http import Http404
+from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from catalogos import dibujos
 from catalogos.models import Dibujo, DisenoCatalogo
 from inventario.models import FotoProducto, Marca, Producto, Sistema, TipoPieza
+
+from .acciones import deshacer, objeto, recordar, responder
 
 MODELOS = {"parte": Sistema, "tipo": TipoPieza, "marca": Marca, "dibujo": Dibujo}
 
@@ -81,36 +81,14 @@ def _foto_de(sistema):
     return foto.imagen.url if foto else ""
 
 
-# --- Deshacer: solo lo último ----------------------------------------------------------
-
-
-def _recordar(request, objetos):
-    """Cómo están esos objetos ahora, para volver a guardarlos así."""
-    request.deshacer = serializers.serialize("json", objetos)
-
-
-def deshacer(request, datos):
-    guardado = request.session.get("deshacer")
-    if not guardado:
-        raise ValidationError("Ya no se puede deshacer.")
-    try:
-        with transaction.atomic():
-            for o in serializers.deserialize("json", guardado):
-                o.save()
-    except IntegrityError:
-        raise ValidationError("No se puede deshacer: ya hay otra cosa con ese nombre.")
-    return "Listo, quedó como estaba."
-
-
 # --- Acciones: reciben lo que mandó la pantalla y devuelven el aviso ----------------------
 
 
 def _objeto(datos, clase=None, campo="id"):
     modelo = MODELOS.get(clase or datos.get("clase"))
-    pk = datos.get(campo, "")
-    if modelo is None or not pk.isdecimal() or len(pk) > 15:
+    if modelo is None:
         raise Http404
-    return get_object_or_404(modelo, pk=pk)
+    return objeto(modelo, datos.get(campo))
 
 
 def _nombre(datos, modelo, parte=None, menos=None):
@@ -169,35 +147,35 @@ def agregar(request, datos):
 
 
 def renombrar(request, datos):
-    objeto = _objeto(datos)
-    objeto.nombre = _nombre(datos, type(objeto), getattr(objeto, "sistema", None), menos=objeto.pk)
-    objeto.save(update_fields=["nombre"])
-    return f"Guardado: {objeto.nombre}"
+    elegido = _objeto(datos)
+    elegido.nombre = _nombre(datos, type(elegido), getattr(elegido, "sistema", None), menos=elegido.pk)
+    elegido.save(update_fields=["nombre"])
+    return f"Guardado: {elegido.nombre}"
 
 
 def borrar(request, datos):
-    objeto = _objeto(datos)
-    if isinstance(objeto, Dibujo):
-        if objeto == DisenoCatalogo.obtener().dibujo:
+    elegido = _objeto(datos)
+    if isinstance(elegido, Dibujo):
+        if elegido == DisenoCatalogo.obtener().dibujo:
             raise ValidationError("Ese dibujo está en uso: elegí otro antes de borrarlo.")
-        _recordar(request, [objeto])
-        objeto.borrado = True
-        objeto.save(update_fields=["borrado"])
-        return f"Se borró {objeto.nombre}."
+        recordar(request, [elegido])
+        elegido.borrado = True
+        elegido.save(update_fields=["borrado"])
+        return f"Se borró {elegido.nombre}."
     de = {"tipo": "tipo_pieza", "parte": "tipo_pieza__sistema", "marca": "marca"}[datos["clase"]]
-    cantidad = Producto.objects.filter(**{de: objeto}).count()
+    cantidad = Producto.objects.filter(**{de: elegido}).count()
     if cantidad:
         raise ValidationError(
-            f"No se puede borrar {objeto.nombre}: tiene {cantidad} "
+            f"No se puede borrar {elegido.nombre}: tiene {cantidad} "
             f"producto{'s' if cantidad > 1 else ''}, contando los discontinuados."
         )
     # Los tipos van primero: una parte con tipos no se deja borrar.
-    tipos = list(objeto.tipos.all()) if isinstance(objeto, Sistema) else []
+    tipos = list(elegido.tipos.all()) if isinstance(elegido, Sistema) else []
     antes = _con_dependientes(tipos)
     TipoPieza.objects.filter(pk__in=[t.pk for t in tipos]).delete()
-    _recordar(request, [*antes, *_con_dependientes([objeto])])
-    objeto.delete()
-    return f"Se borró {objeto.nombre}."
+    recordar(request, [*antes, *_con_dependientes([elegido])])
+    elegido.delete()
+    return f"Se borró {elegido.nombre}."
 
 
 def _con_dependientes(objetos):
@@ -208,25 +186,25 @@ def _con_dependientes(objetos):
 
 
 def mover(request, datos):
-    objeto = _objeto(datos)
-    if not isinstance(objeto, (Sistema, TipoPieza)):
+    elegido = _objeto(datos)
+    if not isinstance(elegido, (Sistema, TipoPieza)):
         raise Http404
-    hermanos = Sistema.objects.all() if isinstance(objeto, Sistema) else objeto.sistema.tipos.order_by("orden", "nombre")
+    hermanos = Sistema.objects.all() if isinstance(elegido, Sistema) else elegido.sistema.tipos.order_by("orden", "nombre")
     lista = list(hermanos)
-    i = lista.index(objeto)
+    i = lista.index(elegido)
     j = i + (-1 if datos.get("hacia") == "arriba" else 1)
     if 0 <= j < len(lista):
         lista[i], lista[j] = lista[j], lista[i]
         for orden, o in enumerate(lista, 1):
             o.orden = orden
-        type(objeto).objects.bulk_update(lista, ["orden"])
+        type(elegido).objects.bulk_update(lista, ["orden"])
     return ""
 
 
 def pasar(request, datos):
     tipo, parte = _objeto(datos, "tipo"), _objeto(datos, "parte", "parte")
     _sin_repetir(tipo.nombre, TipoPieza, parte, menos=tipo.pk)
-    _recordar(request, [tipo])
+    recordar(request, [tipo])
     tipo.sistema, tipo.orden = parte, _al_final(parte.tipos)
     tipo.save(update_fields=["sistema", "orden"])
     return f"{tipo.nombre} pasó a {parte}, con sus productos."
@@ -246,7 +224,7 @@ def ubicar(request, datos):
 def sacar(request, datos):
     parte = _objeto(datos, "parte")
     puntos = DisenoCatalogo.obtener().dibujo.puntos.filter(sistema=parte)
-    _recordar(request, list(puntos))
+    recordar(request, list(puntos))
     puntos.delete()
     return f"{parte} ya no está en la imagen. La parte y sus productos siguen."
 
@@ -277,7 +255,7 @@ def logo(request, datos):
         archivo = dibujos.validar_foto(request.FILES["archivo"])
     else:
         archivo = ""
-        _recordar(request, [marca])
+        recordar(request, [marca])
     marca.logo = archivo
     marca.save(update_fields=["logo"])
     return f"Logo de {marca} guardado." if archivo else f"{marca} quedó sin logo."
@@ -292,15 +270,4 @@ ACCIONES = {
 
 @require_POST
 def accion(request, cual):
-    if cual not in ACCIONES:
-        raise Http404
-    request.deshacer = ""
-    try:
-        with transaction.atomic():
-            aviso = ACCIONES[cual](request, request.POST)
-    except ValidationError as e:
-        return JsonResponse({"error": " ".join(e.messages), "estado": estado()}, status=400)
-    except Http404:
-        return JsonResponse({"error": "Eso cambió en otra ventana.", "estado": estado()}, status=404)
-    request.session["deshacer"] = request.deshacer
-    return JsonResponse({"aviso": aviso, "deshacer": bool(request.deshacer), "estado": estado()})
+    return responder(request, ACCIONES, cual, estado)

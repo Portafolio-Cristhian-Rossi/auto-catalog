@@ -5,9 +5,18 @@ from catalogos.models import DisenoCatalogo
 from escritorio import actualizador, pendientes
 from inventario.models import Producto, TipoPieza
 
+# A dónde se vuelve desde la lista y desde la ficha de cada cosa del admin.
+VOLVER = {
+    "catalogogenerado": ("panel:catalogos", "panel:catalogos"),
+    "marca": ("panel:estructura_marcas", "panel:estructura_marcas"),
+    "sistema": ("panel:estructura_partes", "panel:estructura_partes"),
+    "tipopieza": ("panel:estructura_partes", "panel:estructura_partes"),
+    "imagen": ("panel:configuracion", "admin:catalogos_imagen_changelist"),
+    "etiqueta": ("panel:configuracion", "admin:inventario_etiqueta_changelist"),
+}
+
 # Qué botón del menú se marca según la dirección (gana el primero que coincide).
 SECCIONES = [
-    ("/admin/inventario/producto/", "productos"),
     ("/productos/", "productos"),
     ("/admin/catalogos/catalogogenerado/", "catalogos"),
     ("/catalogos/", "catalogos"),
@@ -31,19 +40,39 @@ def pasos():
     )
     return [
         {
-            "clave": "estructura", "nombre": "Estructura", "url": reverse("panel:estructura"),
+            "clave": "estructura", "icono": "estructura", "nombre": "Estructura", "url": reverse("panel:estructura"),
             "falta": "" if TipoPieza.objects.exists() else "agregar partes con sus tipos de pieza",
         },
         {
-            "clave": "diseno", "nombre": "Diseño",
+            "clave": "diseno", "icono": "diseno", "nombre": "Diseño",
             "url": reverse("admin:catalogos_disenocatalogo_change", args=[1]),
             "falta": "poner el nombre o el logo del negocio" if sin_identidad else "",
         },
         {
-            "clave": "productos", "nombre": "Inventario", "url": reverse("panel:productos"),
+            "clave": "productos", "icono": "producto", "nombre": "Inventario", "url": reverse("panel:productos"),
             "falta": "" if Producto.objects.activos().exists() else "cargar productos",
         },
     ]
+
+
+def volver(request):
+    """La dirección del "Volver" de una pantalla del admin; vacía si ya está en el menú."""
+    ruta = request.resolver_match
+    if ruta is None or "admin" not in ruta.namespaces:
+        return ""
+    pk = ruta.kwargs.get("object_id")
+    app, _, resto = (ruta.url_name or "").partition("_")
+    modelo, _, pantalla = resto.rpartition("_")
+    if pantalla in ("delete", "history"):
+        return reverse(f"admin:{app}_{modelo}_change", args=[pk])
+    if modelo == "disenocatalogo":
+        return ""
+    lista, ficha = VOLVER.get(modelo, ("panel:inicio", "panel:inicio"))
+    url = reverse(lista if pantalla == "changelist" else ficha)
+    if modelo == "tipopieza" and pk:
+        tipo = TipoPieza.objects.filter(pk=pk).first()
+        url += f"?parte={tipo.sistema_id}" if tipo else ""
+    return url
 
 
 def marco(request):
@@ -56,6 +85,7 @@ def marco(request):
         "version": settings.VERSION,
         "negocio": lambda: DisenoCatalogo.obtener().nombre_negocio,
         "pasos": pasos,
+        "volver": lambda: volver(request),
         "menu_sin_stock": lambda: Producto.objects.sin_stock().count(),
         "actualizacion_lista": lambda: actualizador.lista(),
         "aviso": pendientes.tomar_aviso,

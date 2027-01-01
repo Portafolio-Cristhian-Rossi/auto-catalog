@@ -25,8 +25,31 @@ class Pantallas(PruebaPanel):
 
     def test_configuracion_enlaza_todo_lo_que_se_edita(self):
         r = self.client.get(reverse("panel:configuracion"))
-        for modelo in ("inventario_grupoversiones", "catalogos_imagen"):
-            self.assertContains(r, reverse(f"admin:{modelo}_changelist"))
+        self.assertContains(r, reverse("admin:catalogos_imagen_changelist"))
+
+    def test_del_admin_siempre_se_puede_volver(self):
+        p = crear_producto("FR-1")
+        tipo = p.tipo_pieza
+        casos = {
+            reverse("admin:inventario_tipopieza_change", args=[tipo.pk]):
+                f"{reverse('panel:estructura_partes')}?parte={tipo.sistema_id}",
+            reverse("admin:inventario_tipopieza_history", args=[tipo.pk]):
+                reverse("admin:inventario_tipopieza_change", args=[tipo.pk]),
+            reverse("admin:inventario_tipopieza_delete", args=[tipo.pk]):
+                reverse("admin:inventario_tipopieza_change", args=[tipo.pk]),
+            reverse("admin:catalogos_imagen_changelist"): reverse("panel:configuracion"),
+            reverse("admin:catalogos_imagen_add"): reverse("admin:catalogos_imagen_changelist"),
+            reverse("admin:catalogos_catalogogenerado_add"): reverse("panel:catalogos"),
+        }
+        for url, destino in casos.items():
+            with self.subTest(url=url):
+                self.assertContains(self.client.get(url), f'class="boton volver" href="{destino}"')
+
+    def test_sin_volver_donde_no_hace_falta(self):
+        for url in (reverse("admin:catalogos_disenocatalogo_change", args=[1]),
+                    reverse("admin:inventario_marca_add") + "?_popup=1"):
+            with self.subTest(url=url):
+                self.assertNotContains(self.client.get(url), 'class="boton volver"')
 
     def test_carpeta_de_backups(self):
         r = self.client.post(reverse("panel:carpeta_backups"), {"carpeta": "relativa"}, follow=True)

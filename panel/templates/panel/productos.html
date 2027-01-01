@@ -1,38 +1,15 @@
 {% extends "panel/marco.html" %}
+{% load static %}
 {% block contenido %}
-<header class="cabecera">
-  <h1>Inventario</h1>
-  <a class="suave" href="{% url 'admin:inventario_producto_changelist' %}">Cambiar varios a la vez</a>
-  <a class="boton principal" href="{% url 'admin:inventario_producto_add' %}">Agregar producto</a>
-</header>
-<form method="get" id="filtros">
-  <input class="buscador" type="search" name="q" value="{{ q }}" placeholder="Buscar por nombre o código" aria-label="Buscar por nombre o código">
-  <div class="filtros">
-    {% for clave, nombre in filtros %}<button class="chip" name="ver" value="{{ clave }}" aria-pressed="{% if clave == ver %}true{% else %}false{% endif %}">{{ nombre }}</button>{% endfor %}
-    <select class="chip" name="parte" aria-label="Parte de la bici">
-      <option value="">Toda la bici</option>
-      {% for p in partes %}<option value="{{ p.pk }}"{% if p.pk == parte %} selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
-    </select>
-  </div>
-</form>
+<header class="cabecera"><h1>Inventario</h1><button class="boton principal" data-agregar-producto><svg class="ic" aria-hidden="true"><use href="#ic-mas"/></svg>Agregar producto</button></header>
+<div class="buscador"><svg class="ic" aria-hidden="true"><use href="#ic-buscar"/></svg><input type="search" id="buscar" placeholder="Buscar por nombre, código o marca" aria-label="Buscar por nombre, código o marca"></div>
 {% csrf_token %}
-{% for p in pagina %}
-<article class="producto">
-  {% if p.foto %}<img class="foto" src="{{ p.foto }}" alt="" loading="lazy">{% else %}<span class="foto vacia">Sin foto</span>{% endif %}
-  <div>
-    <a class="nombre" href="{% url 'admin:inventario_producto_change' p.pk %}">{{ p.nombre }}{% if p.version %} ({{ p.version }}){% endif %}</a>{% if p.es_nuevo %} <span class="nuevo">Nuevo</span>{% endif %}{% if p.revisar %} <span class="ojo">Para revisar</span>{% endif %}
-    <p class="suave">{{ p.codigo }}, {{ p.tipo_pieza.nombre }}{% if p.marca %}, {{ p.marca }}{% endif %}</p>
-  </div>
-  <span class="precio">{% if p.precio is not None %}US$ {{ p.precio|floatformat:2 }}{% else %}Sin precio{% endif %}</span>
-  <button class="stock{% if not p.en_stock %} no{% endif %}" data-url="{% url 'panel:stock' p.pk %}" data-hay="{% if p.en_stock %}1{% else %}0{% endif %}" title="Tocá para cambiar" aria-label="{{ p.nombre }}: {% if p.en_stock %}hay stock{% else %}sin stock{% endif %}">{% if p.en_stock %}Hay stock{% else %}Sin stock{% endif %}</button>
-  <a href="{% url 'admin:inventario_producto_change' p.pk %}" aria-label="Editar {{ p.nombre }}">Editar</a>
-</article>
-{% empty %}
-<p class="vacio">{% if q or ver or parte %}No hay productos con ese filtro. <a href="{% url 'panel:productos' %}">Ver todos</a>{% else %}Todavía no hay productos. <a href="{% url 'admin:inventario_producto_add' %}">Agregar el primero</a>{% endif %}</p>
-{% endfor %}
-{% if pagina.has_other_pages %}<nav class="paginas" aria-label="Páginas">
-  {% if pagina.has_previous %}<a class="boton" href="{% querystring pagina=pagina.previous_page_number %}">Anteriores</a>{% endif %}
-  <span class="suave">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
-  {% if pagina.has_next %}<a class="boton" href="{% querystring pagina=pagina.next_page_number %}">Siguientes</a>{% endif %}
-</nav>{% endif %}
+<div id="inventario" data-accion="{% url 'panel:productos_accion' 'ACCION' %}">
+  <div class="filtros" id="zona-filtros"></div>
+  <div class="inventario"><div id="zona-lista"></div><div id="zona-ficha"></div></div>
+</div>
+{{ estado|json_script:"estado" }}
+<script src="{% static 'panel/pantalla.js' %}" defer></script>
+<script src="{% static 'panel/desplegable.js' %}" defer></script>
+<script src="{% static 'panel/productos.js' %}" defer></script>
 {% endblock %}
